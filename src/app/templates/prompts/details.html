@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{% if unavailable %}Prompt not available{% else %}{{ prompt.title }}{% endif %}{% endblock %}
+{% block content %}
+{% if unavailable %}
+  <section class="panel"><h1>Prompt not available</h1></section>
+{% else %}
+  <article class="panel prompt-details">
+    {% if is_owner and prompt.status != 'Published' %}
+      <p class="alert alert--info">Status: {{ prompt.status }}</p>
+    {% endif %}
+    <p class="eyebrow">By {{ prompt.owner.display_name }}</p>
+    <h1>{{ prompt.title }}</h1>
+    <p>{{ prompt.description }}</p>
+    <dl class="readonly-list">
+      <div><dt>Target model</dt><dd>{{ prompt.target_model }}</dd></div>
+      {% set rating_count = prompt.rating_count %}
+      <div>
+        <dt>Rating</dt>
+        <dd>{{ '%.1f'|format(prompt.average_rating) }} / 5 ({{ rating_count }} {{ 'rating' if rating_count == 1 else 'ratings' }})</dd>
+      </div>
+      <div><dt>Forks</dt><dd>{{ prompt.fork_count }}</dd></div>
+    </dl>
+    <h2>Tags</h2>
+    <ul class="tag-list">
+      {% for tag in prompt.tags %}
+        <li>{{ tag.name }}</li>
+      {% endfor %}
+    </ul>
+    <h2>Template</h2>
+    <pre class="prompt-template">{{ version.template_body if version else '' }}</pre>
+    <h2>Variables</h2>
+    {% if version and version.variables %}
+      <ul>
+        {% for variable in version.variables %}
+          <li>
+            <code>{{ '{{' }}{{ variable.name }}{{ '}}' }}</code>
+            {{ variable.label }} ({{ variable.data_type }})
+            {% if variable.default_value %}<span>Default: {{ variable.default_value }}</span>{% endif %}
+            {% if variable.is_required %}<span>Required</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>This prompt has no variables.</p>
+    {% endif %}
+    {% if prompt.original_prompt_id %}
+      <p><a href="{{ url_for('prompts.details', prompt_id=prompt.original_prompt_id) }}">View original prompt</a></p>
+    {% endif %}
+    <section aria-labelledby="reviews-heading">
+      <h2 id="reviews-heading">Reviews</h2>
+      {% if reviews %}
+        {% for review in reviews %}
+          <article class="review">
+            <p>{{ review.comment }}</p>
+            <p class="field__hint">{{ review.user.display_name }} · {{ review.created_at.strftime('%b %d, %Y') }}</p>
+          </article>
+        {% endfor %}
+      {% else %}
+        <p>No reviews yet.</p>
+      {% endif %}
+    </section>
+  </article>
+{% endif %}
+{% endblock %}

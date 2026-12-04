@@ -1,15 +1,15 @@
 """Validation rules of the Model layer (Design 4.1.2: models/validators.py).
 
-Account rules (FR-01, FR-03) are implemented here. Teammates add the
-placeholder-parsing, publish and tag-name rules to this module.
-
-Each validator returns an error message (str) or None when the value is valid.
+Account validators (FR-01, FR-03) return an error message or None.
+The prompt placeholder parser (FR-05) returns the names found in a template.
 """
 import re
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,30}$")
 # Pragmatic email check: something@something.tld, no spaces. Emails are not verified (SRS 2.8).
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# The first character plus up to 49 more fits the variable name column.
+PLACEHOLDER_RE = re.compile(r"\{\{([A-Za-z_][A-Za-z0-9_]{0,49})\}\}")
 
 USERNAME_MAX = 30
 EMAIL_MAX = 255
@@ -63,3 +63,8 @@ def validate_password_confirmation(password, confirmation):
     if password != confirmation:
         return "The passwords do not match."
     return None
+
+
+def extract_variable_names(template_body):
+    """Return distinct placeholder names in the order they first appear."""
+    return list(dict.fromkeys(PLACEHOLDER_RE.findall(template_body)))

@@ -166,6 +166,22 @@ textarea { resize: vertical; }
   background: var(--danger-bg);
 }
 
+.prompt-variable {
+  min-width: 0;
+  margin: 0 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+.prompt-variable legend { max-width: 100%; overflow-wrap: anywhere; }
+.prompt-variable__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.prompt-variable__fields .field__error { display: block; }
+#variable-limit:empty { margin: 0; }
+
 .readonly-list { margin: 0 0 6px; display: grid; gap: 6px; }
 .readonly-list div { display: flex; gap: 12px; flex-wrap: wrap; }
 .readonly-list dt { color: var(--ink-soft); min-width: 88px; }

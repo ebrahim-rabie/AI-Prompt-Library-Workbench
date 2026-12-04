@@ -1,32 +1,38 @@
-"""PromptService - create and edit prompt drafts (FR-04, UC-07)."""
+"""PromptService - create and edit prompt drafts and variables (FR-04, FR-05, UC-07)."""
 
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..extensions import db
-from ..models import Prompt, PromptVersion, Tag
-from ..models.enums import PromptStatus, TargetModel
+from ..models import Prompt, PromptVariable, PromptVersion, Tag
+from ..models.enums import PromptStatus, TargetModel, VarType
+from ..models.validators import extract_variable_names
 from .errors import ValidationError
 
 MAX_TAG_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
+MAX_VARIABLES = 10
 
 
 class PromptService:
     @staticmethod
-    def create_draft(owner, *, title, description="", target_model="", template_body="", tag_ids=()):
+    def create_draft(
+        owner, *, title, description="", target_model="", template_body="", tag_ids=(), variables=None,
+    ):
         """Create a draft and its first working version for the signed-in owner."""
         prompt = Prompt(owner_id=owner.id, status=PromptStatus.DRAFT)
-        return _save_draft(prompt, title, description, target_model, template_body, tag_ids)
+        return _save_draft(prompt, title, description, target_model, template_body, tag_ids, variables)
 
     @staticmethod
-    def update_draft(prompt, *, title, description="", target_model="", template_body="", tag_ids=()):
+    def update_draft(
+        prompt, *, title, description="", target_model="", template_body="", tag_ids=(), variables=None,
+    ):
         """Save the editor's fields after the controller checks ownership."""
         if prompt.status != PromptStatus.DRAFT:
             raise ValidationError({"status": "Only drafts can be saved from the draft editor."})
 
-        return _save_draft(prompt, title, description, target_model, template_body, tag_ids)
+        return _save_draft(prompt, title, description, target_model, template_body, tag_ids, variables)
 
 
-def _save_draft(prompt, title, description, target_model, template_body, tag_ids):
+def _save_draft(prompt, title, description, target_model, template_body, tag_ids, variables):
     title = (title or "").strip()
     description = (description or "").strip()
     template_body = template_body or ""
@@ -47,6 +53,11 @@ def _save_draft(prompt, title, description, target_model, template_body, tag_ids
         tags = _find_tags(tag_ids)
         if tags is None:
             errors["tag_ids"] = "Select tags from the available list."
+
+    variable_names = extract_variable_names(template_body)
+    if len(variable_names) > MAX_VARIABLES:
+        errors["variables"] = f"Use at most {MAX_VARIABLES} distinct variables."
+    settings = _validate_variable_settings(variable_names[:MAX_VARIABLES], variables or {}, errors)
     if errors:
         raise ValidationError(errors)
 
@@ -61,6 +72,7 @@ def _save_draft(prompt, title, description, target_model, template_body, tag_ids
         prompt.target_model = target_model
         prompt.tags = tags
         version.template_body = template_body
+        _sync_variables(version, variable_names, settings)
         db.session.add(prompt)
         db.session.commit()
     except SQLAlchemyError:
@@ -68,6 +80,42 @@ def _save_draft(prompt, title, description, target_model, template_body, tag_ids
         raise
 
     return prompt
+
+
+def _validate_variable_settings(names, submitted, errors):
+    settings = {}
+    for name in names:
+        if name not in submitted:
+            continue
+
+        fields = submitted[name]
+        label = (fields.get("label") or "").strip() or name
+        data_type = fields.get("data_type", VarType.TEXT)
+        default_value = fields.get("default_value") or None
+        is_required = fields.get("is_required", False)
+        prefix = f"variables[{name}]"
+        if len(label) > 100:
+            errors[f"{prefix}[label]"] = "Keep the label to 100 characters or fewer."
+        if data_type not in VarType.ALL:
+            errors[f"{prefix}[data_type]"] = "Choose Text, Long Text, or Number."
+        if default_value is not None and len(default_value) > 500:
+            errors[f"{prefix}[default_value]"] = "Keep the default to 500 characters or fewer."
+        settings[name] = label, data_type, default_value, is_required
+    return settings
+
+
+def _sync_variables(version, names, settings):
+    existing = {variable.name: variable for variable in version.variables}
+    variables = []
+    for name in names:
+        variable = existing.get(name)
+        if variable is None:
+            variable = PromptVariable(name=name, label=name)
+        if name in settings:
+            variable.label, variable.data_type, variable.default_value, variable.is_required = settings[name]
+        variables.append(variable)
+
+    version.variables = variables
 
 
 def _find_tags(tag_ids):

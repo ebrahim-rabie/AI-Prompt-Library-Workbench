@@ -1,4 +1,4 @@
-"""PromptService - create and edit prompt drafts and variables (FR-04, FR-05, UC-07)."""
+"""PromptService - author and manage prompts (FR-04 to FR-06, UC-07)."""
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -30,6 +30,44 @@ class PromptService:
             raise ValidationError({"status": "Only drafts can be saved from the draft editor."})
 
         return _save_draft(prompt, title, description, target_model, template_body, tag_ids, variables)
+
+    @staticmethod
+    def delete_draft(prompt):
+        try:
+            # Check the status in the database and hold the row until deletion commits.
+            _write_status(prompt, PromptStatus.DRAFT, PromptStatus.DRAFT)
+            db.session.delete(prompt)
+            db.session.commit()
+        except (SQLAlchemyError, ValidationError):
+            db.session.rollback()
+            raise
+
+    @staticmethod
+    def archive_prompt(prompt):
+        _change_status(prompt, PromptStatus.PUBLISHED, PromptStatus.ARCHIVED)
+
+    @staticmethod
+    def restore_prompt(prompt):
+        _change_status(prompt, PromptStatus.ARCHIVED, PromptStatus.PUBLISHED)
+
+
+def _change_status(prompt, expected_status, new_status):
+    try:
+        _write_status(prompt, expected_status, new_status)
+        db.session.commit()
+    except (SQLAlchemyError, ValidationError):
+        db.session.rollback()
+        raise
+
+
+def _write_status(prompt, expected_status, new_status):
+    result = db.session.execute(
+        db.update(Prompt)
+        .where(Prompt.id == prompt.id, Prompt.status == expected_status)
+        .values(status=new_status)
+    )
+    if result.rowcount != 1:
+        raise ValidationError({"status": f"This action requires a prompt in the {expected_status.lower()} state."})
 
 
 def _save_draft(prompt, title, description, target_model, template_body, tag_ids, variables):

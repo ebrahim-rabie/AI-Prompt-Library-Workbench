@@ -182,6 +182,24 @@ textarea { resize: vertical; }
 .prompt-variable__fields .field__error { display: block; }
 #variable-limit:empty { margin: 0; }
 
+/* ---------- My Prompts ---------- */
+.my-prompts__header, .my-prompts__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.my-prompts__header { margin-bottom: 16px; }
+.my-prompts__header h1, .my-prompts__row h2, .my-prompts__row p, .my-prompts__empty { margin: 0; }
+.my-prompts__tabs, .my-prompts__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.my-prompts__tabs { margin-bottom: 16px; }
+.my-prompts__tabs [aria-current="page"] { border-color: var(--accent); background: var(--accent-tint); }
+.my-prompts__list { margin: 0; padding: 0; list-style: none; }
+.my-prompts__row + .my-prompts__row { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.my-prompts__summary { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
+.my-prompts__summary p { color: var(--ink-soft); }
+
 .readonly-list { margin: 0 0 6px; display: grid; gap: 6px; }
 .readonly-list div { display: flex; gap: 12px; flex-wrap: wrap; }
 .readonly-list dt { color: var(--ink-soft); min-width: 88px; }

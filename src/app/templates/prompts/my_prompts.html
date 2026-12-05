@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "partials/_forms.html" import csrf_field %}
+{% block title %}My Prompts{% endblock %}
+
+{% block content %}
+<div class="my-prompts__header">
+  <h1>My Prompts</h1>
+  <a class="btn btn--primary" href="{{ url_for('prompts.new_draft') }}">New Prompt</a>
+</div>
+
+<nav class="my-prompts__tabs" aria-label="Prompt status">
+  {% for key in tabs %}
+    <a class="btn btn--secondary" href="{{ url_for('prompts.my_prompts', tab=key) }}"
+       {% if key == tab %}aria-current="page"{% endif %}>{{ key|capitalize }}</a>
+  {% endfor %}
+</nav>
+
+<div class="panel">
+  {% if prompts %}
+  <ul class="my-prompts__list">
+    {% for prompt in prompts %}
+      <li class="my-prompts__row">
+        <div class="my-prompts__summary">
+          <h2>{{ prompt.title }}</h2>
+          {% if prompt.description %}<p>{{ prompt.description }}</p>{% endif %}
+        </div>
+        <div class="my-prompts__actions">
+          {% if tab == 'drafts' %}
+            <a class="btn btn--secondary" href="{{ url_for('prompts.edit_draft', prompt_id=prompt.id) }}"
+               aria-label="Edit {{ prompt.title }}">Edit</a>
+            <a class="btn btn--ghost" href="{{ url_for('prompts.delete_draft', prompt_id=prompt.id) }}"
+               aria-label="Delete {{ prompt.title }}">Delete</a>
+          {% else %}
+            {% set action = 'archive' if tab == 'published' else 'restore' %}
+            <form method="post" action="{{ url_for('prompts.change_status', prompt_id=prompt.id, action=action) }}">
+              {{ csrf_field() }}
+              <button class="btn btn--secondary" type="submit" aria-label="{{ action|capitalize }} {{ prompt.title }}">
+                {{ action|capitalize }}
+              </button>
+            </form>
+          {% endif %}
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <p class="my-prompts__empty">{{ 'No drafts yet.' if tab == 'drafts' else 'No ' ~ tab ~ ' prompts yet.' }}</p>
+  {% endif %}
+</div>
+{% endblock %}

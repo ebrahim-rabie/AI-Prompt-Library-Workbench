@@ -1,26 +1,90 @@
 {% extends "base.html" %}
-{% block title %}Prompt library{% endblock %}
+{% block title %}Search prompts{% endblock %}
 
-{#
-  Placeholder home page. The search page (FR-09, FR-10) replaces this template.
-  The .var class below is the shared style for {{placeholders}} in the editor and Workbench.
-#}
 {% block content %}
-<section class="intro">
-  <h1>Reusable prompts, with the blanks left open.</h1>
-  <p class="intro__template" aria-label="Example template">
-    Summarize <span class="var">{{ '{{topic}}' }}</span> in <span class="var">{{ '{{length}}' }}</span> sentences for a <span class="var">{{ '{{audience}}' }}</span> reader.
-  </p>
-  <p class="lead">Write a template once, mark the parts that change, and fill them in each time you use it.
-    Search the library, try any prompt with your own values, and publish your own.</p>
+<section class="search-page" aria-labelledby="search-heading">
+  <header class="search-page__header">
+    <p class="eyebrow">Prompt library</p>
+    <h1 id="search-heading">Find a prompt to get started</h1>
+    <p class="lead">Search published prompts by title, description, or tag.</p>
+  </header>
 
-  {% if current_user %}
-    <p>Signed in as <strong>{{ current_user.display_name }}</strong>.</p>
-  {% else %}
-    <div class="actions">
-      <a class="btn btn--primary" href="{{ url_for('auth.register') }}">Create an account</a>
-      <a class="btn btn--secondary" href="{{ url_for('auth.login') }}">Sign in</a>
+  <div class="search-summary" aria-live="polite">
+    {% if search_results.total == 1 %}
+      <p>1 published prompt found{% if query %} for <strong>{{ query }}</strong>{% endif %}.</p>
+    {% else %}
+      <p>{{ search_results.total }} published prompts found{% if query %} for <strong>{{ query }}</strong>{% endif %}.</p>
+    {% endif %}
+  </div>
+
+  {% if search_results.items %}
+    <div class="prompt-grid">
+      {% for prompt in search_results.items %}
+        <article class="prompt-card">
+          <div class="prompt-card__body">
+            <h2 class="prompt-card__title">{{ prompt.title }}</h2>
+            {% if prompt.description %}
+              <p class="prompt-card__description">{{ prompt.description }}</p>
+            {% endif %}
+            <p class="prompt-card__author">By {{ prompt.owner.display_name }}</p>
+
+            {% if prompt.tags %}
+              <ul class="prompt-card__tags" aria-label="Tags">
+                {% for tag in prompt.tags %}
+                  <li>{{ tag.name }}</li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+          <dl class="prompt-card__stats" aria-label="Prompt statistics">
+            <div><dt>Rating</dt><dd>{{ "%.1f"|format(prompt.average_rating or 0) }}</dd></div>
+            <div><dt>Ratings</dt><dd>{{ prompt.rating_count }}</dd></div>
+            <div><dt>Forks</dt><dd>{{ prompt.fork_count }}</dd></div>
+          </dl>
+        </article>
+      {% endfor %}
     </div>
+
+    {% if search_results.pages > 1 %}
+      <nav class="pagination" aria-label="Search result pages">
+        {% if search_results.has_prev %}
+          <a class="pagination__step" href="{{ url_for('pages.home', q=query, page=search_results.prev_num) }}" rel="prev">Previous</a>
+        {% else %}
+          <span class="pagination__step pagination__step--disabled" aria-disabled="true">Previous</span>
+        {% endif %}
+
+        <ol class="pagination__pages">
+          {% for page_number in search_results.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+            {% if page_number %}
+              <li>
+                {% if page_number == search_results.page %}
+                  <span class="pagination__page pagination__page--current" aria-current="page">{{ page_number }}</span>
+                {% else %}
+                  <a class="pagination__page" href="{{ url_for('pages.home', q=query, page=page_number) }}">{{ page_number }}</a>
+                {% endif %}
+              </li>
+            {% else %}
+              <li><span class="pagination__ellipsis" aria-hidden="true">…</span></li>
+            {% endif %}
+          {% endfor %}
+        </ol>
+
+        {% if search_results.has_next %}
+          <a class="pagination__step" href="{{ url_for('pages.home', q=query, page=search_results.next_num) }}" rel="next">Next</a>
+        {% else %}
+          <span class="pagination__step pagination__step--disabled" aria-disabled="true">Next</span>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <section class="search-empty" aria-labelledby="empty-heading">
+      <h2 id="empty-heading">No prompts found</h2>
+      {% if query %}
+        <p>Try another keyword, or <a href="{{ url_for('pages.home') }}">browse all published prompts</a>.</p>
+      {% else %}
+        <p>There are no published prompts to show yet. Please check back later.</p>
+      {% endif %}
+    </section>
   {% endif %}
 </section>
 {% endblock %}

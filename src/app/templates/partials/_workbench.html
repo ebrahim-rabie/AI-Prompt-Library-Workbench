@@ -1,0 +1,69 @@
+{# Include from the published prompt details template with `prompt` and its latest `version`. #}
+<section class="workbench panel" data-workbench
+         aria-labelledby="workbench-heading"
+         data-preview-url="{{ url_for('workbench.preview', prompt_id=prompt.id) }}"
+         data-export-url="{{ url_for('workbench.export_result', prompt_id=prompt.id, export_format='txt')[:-3] }}">
+  <div class="workbench__header">
+    <div>
+      <p class="eyebrow">Try it yourself · Version {{ version.version_number }}</p>
+      <h2 id="workbench-heading">Workbench</h2>
+      <p class="field__hint">Fill in the variables to preview the prompt. Nothing is sent to an AI model or saved.</p>
+    </div>
+  </div>
+
+  <form class="workbench__form" data-workbench-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for variable in version.variables %}
+      {% set control_id = 'workbench-' ~ variable.id %}
+      {% set hint_id = 'workbench-hint-' ~ variable.id %}
+      {% set error_id = 'workbench-error-' ~ variable.id %}
+      <div class="field workbench__field" data-variable-field="{{ variable.name }}">
+        <label for="{{ control_id }}">{{ variable.label }}{% if variable.is_required %} <span class="required-mark">Required</span>{% endif %}</label>
+        {% if variable.data_type == 'LongText' %}
+          <textarea id="{{ control_id }}" name="{{ variable.name }}" rows="3"
+                    aria-describedby="{{ error_id }}{% if variable.is_required %} {{ hint_id }}{% endif %}"
+                    data-variable-name="{{ variable.name }}"{% if variable.is_required %} required{% endif %}>{{ variable.default_value or '' }}</textarea>
+        {% else %}
+          <input id="{{ control_id }}" name="{{ variable.name }}"
+                 type="{{ 'number' if variable.data_type == 'Number' else 'text' }}"
+                 {% if variable.data_type == 'Number' %}step="any"{% endif %}
+                 value="{{ variable.default_value or '' }}"
+                 aria-describedby="{{ error_id }}{% if variable.is_required %} {{ hint_id }}{% endif %}"
+                 data-variable-name="{{ variable.name }}"{% if variable.is_required %} required{% endif %}>
+        {% endif %}
+        {% if variable.is_required %}<p class="field__hint" id="{{ hint_id }}">This value is required.</p>{% endif %}
+        <p class="field__error" id="{{ error_id }}" data-variable-error hidden></p>
+      </div>
+    {% else %}
+      <p class="field__hint">This prompt has no variables. Generate a preview to see the template.</p>
+    {% endfor %}
+
+    <div class="workbench__actions">
+      <button type="submit" class="btn btn--primary" data-preview-button>Generate preview</button>
+      <p class="workbench__status" data-workbench-status role="status" aria-live="polite"></p>
+    </div>
+  </form>
+
+  <section class="workbench__result" data-workbench-result hidden aria-labelledby="preview-heading">
+    <div class="workbench__result-heading">
+      <h3 id="preview-heading">Generated prompt</h3>
+      <dl class="workbench__counts">
+        <div><dt>Characters</dt><dd data-character-count>0</dd></div>
+        <div><dt>Words</dt><dd data-word-count>0</dd></div>
+      </dl>
+    </div>
+    <pre class="workbench__output" data-generated-text tabindex="0"></pre>
+    <div class="workbench__actions">
+      <button type="button" class="btn btn--secondary" data-copy-button>Copy text</button>
+      <label class="export-control">Download as
+        <select data-export-format aria-label="Export file format">
+          <option value="txt">Plain text (.txt)</option>
+          <option value="md">Markdown (.md)</option>
+          <option value="json">JSON (.json)</option>
+        </select>
+      </label>
+      <button type="button" class="btn btn--secondary" data-export-button>Download</button>
+    </div>
+  </section>
+</section>
+<script src="{{ url_for('static', filename='js/workbench.js') }}" defer></script>

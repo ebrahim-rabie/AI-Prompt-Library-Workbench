@@ -1,4 +1,4 @@
-"""Account validation rules (FR-01, FR-03)."""
+"""Account validation and prompt placeholder parsing (FR-01, FR-03, FR-05)."""
 import pytest
 
 from app.models import validators as v
@@ -53,6 +53,22 @@ def test_bio_rules():
 
 def test_password_digit_must_be_ascii():
     assert v.validate_password("abcdefg\u0663") is not None  # Arabic-Indic digit three
+
+
+def test_extract_variable_names_keeps_first_occurrence_order():
+    text = "Explain {{topic}} to {{_audience2}}. Quiz me on {{topic}} and {{Topic}}."
+    assert v.extract_variable_names(text) == ["topic", "_audience2", "Topic"]
+
+
+@pytest.mark.parametrize("text", ["", "Plain text", "{{}} {{ topic }} {{9topic}} {{a-b}} {topic}"])
+def test_extract_variable_names_skips_text_without_valid_placeholders(text):
+    assert v.extract_variable_names(text) == []
+
+
+def test_extract_variable_names_respects_name_length():
+    valid_name = "a" * 50
+    text = "{{" + valid_name + "}}{{" + valid_name + "a}}"
+    assert v.extract_variable_names(text) == [valid_name]
 
 
 def test_empty_database_url_falls_back_to_default(monkeypatch):

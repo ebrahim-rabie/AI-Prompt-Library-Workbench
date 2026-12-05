@@ -188,7 +188,7 @@ def test_https_redirect_keeps_method_and_sets_hsts(monkeypatch):
     response = client.post("/login", data={"identifier": "a", "password": "b"})
     assert response.status_code == 308
     assert response.headers["Location"].startswith("https://")
-    secure = client.get("/", base_url="https://localhost")
+    secure = client.get("/faq", base_url="https://localhost")
     assert secure.headers["Strict-Transport-Security"] == "max-age=31536000"
 
 

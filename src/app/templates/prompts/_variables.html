@@ -1,0 +1,58 @@
+{% macro variable_row(name, settings, errors, variable_types) %}
+  {% set prefix = "variables[" ~ name ~ "]" %}
+  {% set label_error = errors.get(prefix ~ "[label]") %}
+  {% set type_error = errors.get(prefix ~ "[data_type]") %}
+  {% set default_error = errors.get(prefix ~ "[default_value]") %}
+  <fieldset class="prompt-variable" data-variable-name="{{ name }}">
+    <legend><code data-variable-key>{{ name }}</code></legend>
+    <div class="prompt-variable__fields">
+      <label>
+        Label
+        <input type="text" name="{{ prefix }}[label]" data-setting="label"
+               value="{{ settings.label|default(name) }}" maxlength="100"
+               {% if label_error %}aria-invalid="true" aria-describedby="variable-{{ name }}-label-error"{% endif %}>
+        {% if label_error %}<span class="field__error" id="variable-{{ name }}-label-error">{{ label_error }}</span>{% endif %}
+      </label>
+      <label>
+        Type
+        <select name="{{ prefix }}[data_type]" data-setting="data_type"
+                {% if type_error %}aria-invalid="true" aria-describedby="variable-{{ name }}-type-error"{% endif %}>
+          {% for value, label in variable_types %}
+            <option value="{{ value }}"{% if value == settings.data_type %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        {% if type_error %}<span class="field__error" id="variable-{{ name }}-type-error">{{ type_error }}</span>{% endif %}
+      </label>
+      <label>
+        Default value (optional)
+        <textarea name="{{ prefix }}[default_value]" data-setting="default_value" maxlength="500" rows="2"
+                  {% if default_error %}aria-invalid="true" aria-describedby="variable-{{ name }}-default-error"{% endif %}>
+{{ settings.default_value|default('', true) }}</textarea>
+        {% if default_error %}<span class="field__error" id="variable-{{ name }}-default-error">{{ default_error }}</span>{% endif %}
+      </label>
+      <label>
+        <input type="checkbox" name="{{ prefix }}[is_required]" data-setting="is_required" value="1"
+               {% if settings.is_required %}checked{% endif %}>
+        Required
+      </label>
+    </div>
+  </fieldset>
+{% endmacro %}
+
+<section id="prompt-variables" class="field" aria-labelledby="variables-heading"
+         data-placeholder-pattern="{{ placeholder_pattern }}" data-max-variables="{{ max_variables }}">
+  <h2 id="variables-heading">Variables</h2>
+  <p id="variable-empty" class="field__hint"{% if variable_names %} hidden{% endif %}>
+    Type <code>{{ '{{name}}' }}</code> in the template to add a variable.
+  </p>
+  <p id="variable-limit" class="field__error" aria-live="polite">{{ errors.variables|default('') }}</p>
+  <div id="variable-rows">
+    {% set settings = values.get('variables', {}) %}
+    {% for name in variable_names %}
+      {{ variable_row(name, settings.get(name, {}), errors, variable_types) }}
+    {% endfor %}
+  </div>
+  <template id="variable-row-template">
+    {{ variable_row('', {}, {}, variable_types) }}
+  </template>
+</section>

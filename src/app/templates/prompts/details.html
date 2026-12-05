@@ -46,6 +46,11 @@
     {% if prompt.original_prompt_id %}
       <p><a href="{{ url_for('prompts.details', prompt_id=prompt.original_prompt_id) }}">View original prompt</a></p>
     {% endif %}
+    {% if is_owner and prompt.status == 'Draft' %}
+      <div class="actions">
+        <a class="btn btn--primary" href="{{ url_for('prompts.publish_draft', prompt_id=prompt.id) }}">Publish draft</a>
+      </div>
+    {% endif %}
     <section aria-labelledby="reviews-heading">
       <h2 id="reviews-heading">Reviews</h2>
       {% if reviews %}

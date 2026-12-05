@@ -15,11 +15,11 @@
 
   <header class="topbar">
     <div class="topbar__inner">
-      <a class="brand" href="{{ url_for('pages.home') }}" aria-label="PromptLib home">
+      <a class="brand" href="{{ url_for('search.search') }}" aria-label="PromptLib home">
         <span class="brand__brace" aria-hidden="true">{{ '{{' }}</span>PromptLib<span class="brand__brace" aria-hidden="true">{{ '}}' }}</span>
       </a>
 
-      <form class="topbar__search" action="{{ url_for('pages.home') }}" method="get" role="search">
+      <form class="topbar__search" action="{{ url_for('search.search') }}" method="get" role="search">
         <label class="visually-hidden" for="site-search">Search prompts</label>
         <input id="site-search" name="q" type="search" value="{{ request.args.get('q', '') }}"
                placeholder="Search prompts by keyword (title, description, tags)">
@@ -27,12 +27,11 @@
       </form>
 
       <nav class="topbar__nav" aria-label="Main">
-        <a href="{{ url_for('pages.home') }}">Home</a>
+        <a href="{{ url_for('search.search') }}">Home</a>
         <a href="{{ url_for('pages.faq') }}">FAQ</a>
         {% if current_user %}
-          <a href="{{ url_for('prompts.my_prompts') }}">My Prompts</a>
-          <a href="{{ url_for('prompts.my_drafts') }}">My drafts</a>      
-          {# Teammates: add links for Collections and Admin here as those pages are built. #}
+          <a href="{{ url_for('prompts.list_my_prompts') }}">My Prompts</a>
+          {# Phase 5: links for Collections and Admin go here. #}
           {% block nav_user_links %}{% endblock %}
           <a href="{{ url_for('profile.view_profile') }}">Profile</a>
           <form class="inline-form" method="post" action="{{ url_for('auth.logout') }}">

@@ -4,9 +4,15 @@
 
 {% block content %}
 <h1>{{ heading }}</h1>
-<form class="panel" method="post" novalidate>
+{% if errors %}
+  <section class="alert alert--error validation-panel" role="alert" aria-labelledby="validation-heading">
+    <h2 id="validation-heading">Fix these problems</h2>
+    <ul>{% for message in errors.values() %}<li>{{ message }}</li>{% endfor %}</ul>
+  </section>
+{% endif %}
+<form class="panel" method="post" novalidate
+      action="{{ url_for('prompts.save_draft', prompt_id=draft.id) if draft else url_for('prompts.save_draft') }}">
   {{ csrf_field() }}
-  {% if errors.status %}<p class="field__error" role="alert">{{ errors.status }}</p>{% endif %}
   {{ field("title", "Title", values.title, errors.title,
            hint="5 to 100 characters.", required=True, maxlength=100) }}
   {{ textarea("description", "Description", values.description, errors.description,
@@ -37,7 +43,14 @@
   {{ textarea("template_body", "Template text", values.template_body, errors.template_body,
               hint="Optional, up to 5,000 characters.", rows=10, maxlength=5000) }}
   {% include "prompts/_variables.html" %}
-  <button type="submit" class="btn btn--primary">Save Draft</button>
+  <div class="actions">
+    <button type="submit" class="btn btn--secondary">Save Draft</button>
+    {% if draft %}
+      <button type="submit" class="btn btn--primary"
+              formaction="{{ url_for('prompts.publish', prompt_id=draft.id) }}">Publish</button>
+    {% endif %}
+  </div>
+  {% if not draft %}<p class="field__hint">Save the draft first, then you can publish it.</p>{% endif %}
 </form>
 {% endblock %}
 

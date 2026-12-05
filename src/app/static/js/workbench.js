@@ -125,27 +125,40 @@
       }
     });
 
+    // Older browsers, or a browser that refuses the Clipboard API permission.
+    const copyWithSelection = (text) => {
+      const temporary = document.createElement("textarea");
+      temporary.value = text;
+      temporary.setAttribute("readonly", "");
+      temporary.style.position = "fixed";
+      temporary.style.opacity = "0";
+      document.body.append(temporary);
+      temporary.select();
+      try {
+        return document.execCommand("copy");
+      } catch {
+        return false;
+      } finally {
+        temporary.remove();
+      }
+    };
+
     copyButton?.addEventListener("click", async () => {
       if (!latestValues) return;
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(output.textContent);
-        } else {
-          const temporary = document.createElement("textarea");
-          temporary.value = output.textContent;
-          temporary.setAttribute("readonly", "");
-          temporary.style.position = "fixed";
-          temporary.style.opacity = "0";
-          document.body.append(temporary);
-          temporary.select();
-          const copied = document.execCommand("copy");
-          temporary.remove();
-          if (!copied) throw new Error("Clipboard access is unavailable in this browser.");
+      const text = output.textContent;
+      let copied = false;
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch {
+          copied = false;
         }
-        status.textContent = "Copied to clipboard.";
-      } catch (error) {
-        status.textContent = error.message || "Could not copy the preview.";
       }
+      if (!copied) copied = copyWithSelection(text);
+      status.textContent = copied
+        ? "Copied to clipboard."
+        : "Could not copy the preview. Select the text and copy it yourself.";
     });
 
     exportButton?.addEventListener("click", async () => {

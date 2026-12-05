@@ -1,7 +1,7 @@
-{# Include from the published prompt details template with `prompt` and its latest `version`. #}
+{# Included by prompt_detail.html with `prompt`, its latest `version` and `workbench_inputs` from WorkbenchService.build_inputs(). #}
 <section class="workbench panel" data-workbench
          aria-labelledby="workbench-heading"
-         data-preview-url="{{ url_for('workbench.preview', prompt_id=prompt.id) }}"
+         data-preview-url="{{ url_for('workbench.generate_preview', prompt_id=prompt.id) }}"
          data-export-url="{{ url_for('workbench.export_result', prompt_id=prompt.id, export_format='txt')[:-3] }}">
   <div class="workbench__header">
     <div>
@@ -13,21 +13,21 @@
 
   <form class="workbench__form" data-workbench-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% for variable in version.variables %}
-      {% set control_id = 'workbench-' ~ variable.id %}
-      {% set hint_id = 'workbench-hint-' ~ variable.id %}
-      {% set error_id = 'workbench-error-' ~ variable.id %}
+    {% for variable in workbench_inputs %}
+      {% set control_id = 'workbench-' ~ variable.name %}
+      {% set hint_id = 'workbench-hint-' ~ variable.name %}
+      {% set error_id = 'workbench-error-' ~ variable.name %}
       <div class="field workbench__field" data-variable-field="{{ variable.name }}">
         <label for="{{ control_id }}">{{ variable.label }}{% if variable.is_required %} <span class="required-mark">Required</span>{% endif %}</label>
         {% if variable.data_type == 'LongText' %}
           <textarea id="{{ control_id }}" name="{{ variable.name }}" rows="3"
                     aria-describedby="{{ error_id }}{% if variable.is_required %} {{ hint_id }}{% endif %}"
-                    data-variable-name="{{ variable.name }}"{% if variable.is_required %} required{% endif %}>{{ variable.default_value or '' }}</textarea>
+                    data-variable-name="{{ variable.name }}"{% if variable.is_required %} required{% endif %}>{{ variable.default_value }}</textarea>
         {% else %}
           <input id="{{ control_id }}" name="{{ variable.name }}"
                  type="{{ 'number' if variable.data_type == 'Number' else 'text' }}"
                  {% if variable.data_type == 'Number' %}step="any"{% endif %}
-                 value="{{ variable.default_value or '' }}"
+                 value="{{ variable.default_value }}"
                  aria-describedby="{{ error_id }}{% if variable.is_required %} {{ hint_id }}{% endif %}"
                  data-variable-name="{{ variable.name }}"{% if variable.is_required %} required{% endif %}>
         {% endif %}

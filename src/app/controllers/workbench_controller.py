@@ -1,89 +1,73 @@
-"""Public, read-only Workbench endpoints (FR-12/13)."""
+"""WorkbenchController (Design Figure 3) - public, read-only Workbench (FR-12, FR-13; Design Figure 8).
+
+The controller only passes data: WorkbenchService checks the values, replaces the
+placeholders and formats the exports. Nothing is saved.
+"""
 
 import io
-import json
-from flask import Blueprint, jsonify, request, send_file
-from werkzeug.utils import secure_filename
 
-from ..models import Prompt, PromptVersion
-from ..models.enums import PromptStatus
+from flask import Blueprint, jsonify, request, send_file
+
 from ..services.workbench_service import WorkbenchService, WorkbenchValidationError
+from . import PROMPT_URL
 
 workbench_bp = Blueprint("workbench", __name__)
 
-EXPORT_TYPES = {
-    "txt": "text/plain; charset=utf-8",
-    "md": "text/markdown; charset=utf-8",
-    "json": "application/json; charset=utf-8",
-}
+
+def _not_available():
+    return jsonify(error="Prompt not available."), 404
 
 
-def _published_prompt(prompt_id):
-    prompt = Prompt.query.filter_by(id=prompt_id, status=PromptStatus.PUBLISHED).first()
-    if prompt is None:
-        return None, None
-    version = PromptVersion.query.filter_by(prompt_id=prompt.id).order_by(
-        PromptVersion.version_number.desc()
-    ).first()
+def _submitted_inputs():
+    """The JSON object of variable values, or None when the body is not JSON."""
+    return request.get_json(silent=True)
+
+
+@workbench_bp.get(f"{PROMPT_URL}/workbench")
+def show_inputs(prompt_id):
+    """One input definition per variable, with its default value."""
+    version = WorkbenchService.published_version(prompt_id)
     if version is None:
-        return None, None
-    return prompt, version
-
-
-def _render_request(prompt_id):
-    prompt, version = _published_prompt(prompt_id)
-    if prompt is None:
-        return None, None, None, (jsonify(error="Prompt not available."), 404)
-
-    submitted = request.get_json(silent=True)
-    if submitted is None:
-        return prompt, version, None, (jsonify(error="Send the variable values as a JSON object."), 400)
-    try:
-        result = WorkbenchService.generate(version.template_body, version.variables, submitted)
-    except WorkbenchValidationError as exc:
-        return prompt, version, None, (jsonify(errors=exc.errors), 400)
-    return prompt, version, result, None
-
-
-@workbench_bp.post("/prompts/<int:prompt_id>/workbench/preview")
-def preview(prompt_id):
-    """Validate submitted values and return a non-persistent preview as JSON."""
-    prompt, version, result, error = _render_request(prompt_id)
-    if error:
-        return error
+        return _not_available()
     return jsonify(
-        title=prompt.title,
+        title=version.prompt.title,
         version_number=version.version_number,
-        values=result["values"],
-        generated_text=result["generated_text"],
-        character_count=result["character_count"],
-        word_count=result["word_count"],
+        inputs=WorkbenchService.build_inputs(version),
     )
 
 
-@workbench_bp.post("/prompts/<int:prompt_id>/workbench/export/<export_format>")
+@workbench_bp.post(f"{PROMPT_URL}/workbench/preview")
+def generate_preview(prompt_id):
+    """Validate the submitted values and return a preview that is not saved."""
+    version = WorkbenchService.published_version(prompt_id)
+    if version is None:
+        return _not_available()
+    inputs = _submitted_inputs()
+    if inputs is None:
+        return jsonify(error="Send the variable values as a JSON object."), 400
+    try:
+        result = WorkbenchService.generate_preview(version, inputs)
+    except WorkbenchValidationError as exc:
+        return jsonify(errors=exc.errors), 400
+
+    return jsonify(title=version.prompt.title, version_number=version.version_number, **result)
+
+
+@workbench_bp.post(f"{PROMPT_URL}/workbench/export/<export_format>")
 def export_result(prompt_id, export_format):
-    """Return a generated text or JSON attachment; never persist the values."""
-    if export_format not in EXPORT_TYPES:
+    """Return the generated text as a txt, md or json download."""
+    if export_format not in WorkbenchService.EXPORT_FORMATS:
         return jsonify(error="Choose txt, md, or json as the export format."), 400
+    version = WorkbenchService.published_version(prompt_id)
+    if version is None:
+        return _not_available()
+    inputs = _submitted_inputs()
+    if inputs is None:
+        return jsonify(error="Send the variable values as a JSON object."), 400
+    try:
+        payload = WorkbenchService.export(version, inputs, export_format)
+    except WorkbenchValidationError as exc:
+        return jsonify(errors=exc.errors), 400
 
-    prompt, version, result, error = _render_request(prompt_id)
-    if error:
-        return error
-
-    if export_format == "json":
-        payload = {
-            "title": prompt.title,
-            "version_number": version.version_number,
-            "values": result["values"],
-            "generated_text": result["generated_text"],
-        }
-        content = json.dumps(payload, ensure_ascii=False, indent=2)
-    else:
-        content = result["generated_text"]
-
-    safe_title = secure_filename(prompt.title) or f"prompt-{prompt.id}"
-    filename = f"{safe_title}-v{version.version_number}.{export_format}"
-    mimetype = EXPORT_TYPES[export_format]
-    return send_file(io.BytesIO(content.encode("utf-8")), mimetype=mimetype,
-                     as_attachment=True, download_name=filename, max_age=0)
+    return send_file(io.BytesIO(payload.content), mimetype=payload.mimetype,
+                     as_attachment=True, download_name=payload.filename, max_age=0)

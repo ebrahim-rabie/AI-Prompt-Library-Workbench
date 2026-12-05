@@ -15,3 +15,7 @@ class AuthenticationError(Exception):
     def __init__(self, message):
         super().__init__(message)
         self.message = message
+
+
+class PromptNotAvailable(Exception):
+    """The prompt exists but this viewer may not see it (archived, hidden or a draft of someone else)."""

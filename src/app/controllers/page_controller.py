@@ -1,16 +1,10 @@
-"""Home search and FAQ pages (FR-09; SRS 2.7 User Documentation)."""
-from flask import Blueprint, render_template, request
+"""PageController (Design Figure 3) - the FAQ page (SRS 2.7 User Documentation).
 
-from ..services.search_service import SearchService
+The home page is the search page of SearchController (Design Figure 11).
+"""
+from flask import Blueprint, render_template
 
 page_bp = Blueprint("pages", __name__)
-
-
-@page_bp.route("/")
-def home():
-    query = request.args.get("q", "")
-    search_results = SearchService.search(query=query, page=request.args.get("page", 1))
-    return render_template("home.html", query=query, search_results=search_results)
 
 
 @page_bp.route("/faq")

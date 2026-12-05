@@ -13,7 +13,7 @@ auth_bp = Blueprint("auth", __name__)
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():
     if g.user is not None:
-        return redirect(url_for("pages.home"))
+        return redirect(url_for("search.search"))
 
     if request.method == "GET":
         return render_template("auth/register.html", values={}, errors={})
@@ -43,7 +43,7 @@ def register():
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if g.user is not None:
-        return redirect(url_for("pages.home"))
+        return redirect(url_for("search.search"))
 
     next_url = request.values.get("next", "")
     if request.method == "GET":
@@ -58,14 +58,14 @@ def login():
 
     AuthMiddleware.create_session(user)  # Figure 4: createSession(user, 60 min inactivity)
     flash(f"Signed in as {user.display_name}.", "success")
-    return redirect(_safe_next(next_url) or url_for("pages.home"))
+    return redirect(_safe_next(next_url) or url_for("search.search"))
 
 
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
     AuthMiddleware.end_session()
     flash("Signed out.", "success")
-    return redirect(url_for("pages.home"))
+    return redirect(url_for("search.search"))
 
 
 def _safe_next(target):

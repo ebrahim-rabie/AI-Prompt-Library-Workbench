@@ -1,4 +1,9 @@
-"""PromptService - author and manage prompts (FR-04 to FR-06, UC-07)."""
+"""PromptService (Design Figure 3) - author, publish and manage prompts (FR-04 to FR-07, UC-07, UC-08).
+
+Implemented now: create_draft(), update_draft(), delete_draft(), publish(), archive(),
+restore() and sync_variables(), plus the lookup, list and lock helpers the controllers use.
+Still to add for FR-14: fork().
+"""
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -10,9 +15,49 @@ from .errors import ValidationError
 
 MAX_TAG_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
 MAX_VARIABLES = 10
+NOT_A_DRAFT = "This prompt is no longer a draft. Reload the page."
 
 
 class PromptService:
+    @staticmethod
+    def get_prompt(prompt_id, for_update=False):
+        """Return the prompt with this ID, or None.
+
+        With for_update, the row is read again from the database and locked until
+        the transaction ends, so the publish checks see the saved data.
+        """
+        query = db.select(Prompt).where(Prompt.id == prompt_id)
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return db.session.scalars(query).one_or_none()
+
+    @staticmethod
+    def lock_draft(prompt_id, owner):
+        """Read the owner's draft again and lock its row until publish() ends the transaction.
+
+        Returns None, with the lock released, when the prompt is gone or is no longer
+        this owner's draft (for example, another request published it first).
+        """
+        prompt = PromptService.get_prompt(prompt_id, for_update=True)
+        if prompt is None or prompt.owner_id != owner.id or prompt.status != PromptStatus.DRAFT:
+            db.session.rollback()
+            return None
+        return prompt
+
+    @staticmethod
+    def release_lock():
+        """End the open transaction without saving, so a row lock is not held while a page renders."""
+        db.session.rollback()
+
+    @staticmethod
+    def list_my_prompts(owner, status):
+        """The owner's prompts with one status, newest first (My Prompts tabs)."""
+        return db.session.scalars(
+            db.select(Prompt)
+            .where(Prompt.owner_id == owner.id, Prompt.status == status)
+            .order_by(Prompt.created_at.desc(), Prompt.id.desc())
+        ).all()
+
     @staticmethod
     def create_draft(
         owner, *, title, description="", target_model="", template_body="", tag_ids=(), variables=None,
@@ -43,12 +88,49 @@ class PromptService:
             raise
 
     @staticmethod
-    def archive_prompt(prompt):
+    def publish(prompt):
+        """Set a validated draft to Published; its working version 1 becomes final (Design Figure 6).
+
+        Call lock_draft() and VersionService.validate_for_publish() first, in the same
+        transaction. The status is checked again in the UPDATE because SQLite ignores FOR UPDATE.
+        """
+        try:
+            changed = db.session.execute(
+                db.update(Prompt)
+                .where(Prompt.id == prompt.id, Prompt.status == PromptStatus.DRAFT)
+                .values(status=PromptStatus.PUBLISHED)
+                .execution_options(synchronize_session=False)
+            )
+            if changed.rowcount != 1:
+                raise ValidationError({"status": NOT_A_DRAFT})
+            db.session.commit()
+        except (SQLAlchemyError, ValidationError):
+            db.session.rollback()
+            raise
+        return prompt  # expired by the commit, so it reloads with the new status when read
+
+    @staticmethod
+    def archive(prompt):
         _change_status(prompt, PromptStatus.PUBLISHED, PromptStatus.ARCHIVED)
 
     @staticmethod
-    def restore_prompt(prompt):
+    def restore(prompt):
         _change_status(prompt, PromptStatus.ARCHIVED, PromptStatus.PUBLISHED)
+
+    @staticmethod
+    def sync_variables(version, names, settings):
+        """Match the version's variables to the placeholder names, keeping existing settings."""
+        existing = {variable.name: variable for variable in version.variables}
+        variables = []
+        for name in names:
+            variable = existing.get(name)
+            if variable is None:
+                variable = PromptVariable(name=name, label=name)
+            if name in settings:
+                variable.label, variable.data_type, variable.default_value, variable.is_required = settings[name]
+            variables.append(variable)
+
+        version.variables = variables
 
 
 def _change_status(prompt, expected_status, new_status):
@@ -60,14 +142,16 @@ def _change_status(prompt, expected_status, new_status):
         raise
 
 
-def _write_status(prompt, expected_status, new_status):
+def _write_status(prompt, expected_status, new_status, message=None):
     result = db.session.execute(
         db.update(Prompt)
         .where(Prompt.id == prompt.id, Prompt.status == expected_status)
         .values(status=new_status)
     )
     if result.rowcount != 1:
-        raise ValidationError({"status": f"This action requires a prompt in the {expected_status.lower()} state."})
+        raise ValidationError({
+            "status": message or f"This action requires a prompt in the {expected_status.lower()} state.",
+        })
 
 
 def _save_draft(prompt, title, description, target_model, template_body, tag_ids, variables):
@@ -100,6 +184,10 @@ def _save_draft(prompt, title, description, target_model, template_body, tag_ids
         raise ValidationError(errors)
 
     try:
+        if prompt.id is not None:
+            # Check the status in the database, not the copy loaded earlier: another
+            # request may have published this draft since. The UPDATE also holds the row.
+            _write_status(prompt, PromptStatus.DRAFT, PromptStatus.DRAFT, NOT_A_DRAFT)
         version = prompt.latest_version()
         if version is None:
             version = PromptVersion(version_number=1)
@@ -110,10 +198,10 @@ def _save_draft(prompt, title, description, target_model, template_body, tag_ids
         prompt.target_model = target_model
         prompt.tags = tags
         version.template_body = template_body
-        _sync_variables(version, variable_names, settings)
+        PromptService.sync_variables(version, variable_names, settings)
         db.session.add(prompt)
         db.session.commit()
-    except SQLAlchemyError:
+    except (SQLAlchemyError, ValidationError):
         db.session.rollback()
         raise
 
@@ -140,20 +228,6 @@ def _validate_variable_settings(names, submitted, errors):
             errors[f"{prefix}[default_value]"] = "Keep the default to 500 characters or fewer."
         settings[name] = label, data_type, default_value, is_required
     return settings
-
-
-def _sync_variables(version, names, settings):
-    existing = {variable.name: variable for variable in version.variables}
-    variables = []
-    for name in names:
-        variable = existing.get(name)
-        if variable is None:
-            variable = PromptVariable(name=name, label=name)
-        if name in settings:
-            variable.label, variable.data_type, variable.default_value, variable.is_required = settings[name]
-        variables.append(variable)
-
-    version.variables = variables
 
 
 def _find_tags(tag_ids):

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "partials/_forms.html" import csrf_field, field, textarea %}
+{% block title %}{{ heading }}{% endblock %}
+
+{% block content %}
+<h1>{{ heading }}</h1>
+<form class="panel" method="post" novalidate>
+  {{ csrf_field() }}
+  {% if errors.status %}<p class="field__error" role="alert">{{ errors.status }}</p>{% endif %}
+  {{ field("title", "Title", values.title, errors.title,
+           hint="5 to 100 characters.", required=True, maxlength=100) }}
+  {{ textarea("description", "Description", values.description, errors.description,
+              hint="Optional, up to 500 characters.", rows=3, maxlength=500) }}
+
+  <div class="field{% if errors.target_model %} field--invalid{% endif %}">
+    <label for="field-target_model">Target model</label>
+    <select id="field-target_model" name="target_model"
+            {% if errors.target_model %}aria-invalid="true" aria-describedby="target-model-error"{% endif %}>
+      <option value="">Choose a model (optional)</option>
+      {% for model in target_models %}
+        <option value="{{ model }}"{% if model == values.target_model %} selected{% endif %}>{{ model }}</option>
+      {% endfor %}
+    </select>
+    {% if errors.target_model %}<p id="target-model-error" class="field__error">{{ errors.target_model }}</p>{% endif %}
+  </div>
+
+  <fieldset class="field" aria-describedby="tags-hint{% if errors.tag_ids %} tags-error{% endif %}">
+    <legend>Tags</legend>
+    {% for tag in tags %}
+      <label><input type="checkbox" name="tag_ids" value="{{ tag.id }}"
+                    {% if tag.id|string in values.get('tag_ids', []) %}checked{% endif %}> {{ tag.name }}</label>
+    {% endfor %}
+    <p id="tags-hint" class="field__hint">{% if tags %}Optional, select up to 5 tags.{% else %}No tags available yet.{% endif %}</p>
+    {% if errors.tag_ids %}<p id="tags-error" class="field__error">{{ errors.tag_ids }}</p>{% endif %}
+  </fieldset>
+
+  {{ textarea("template_body", "Template text", values.template_body, errors.template_body,
+              hint="Optional, up to 5,000 characters.", rows=10, maxlength=5000) }}
+  {% include "prompts/_variables.html" %}
+  <button type="submit" class="btn btn--primary">Save Draft</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/prompt_editor.js') }}" defer></script>
+{% endblock %}

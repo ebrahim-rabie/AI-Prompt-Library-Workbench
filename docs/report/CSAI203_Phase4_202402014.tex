@@ -1,0 +1,287 @@
+\documentclass[12pt,a4paper]{article}
+
+% ---------- Layout: Times New Roman 12 pt, 1.5 line spacing (course delivery guide) ----------
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[margin=2.5cm,headheight=15pt]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{array,longtable,booktabs}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4pt}
+
+% File paths, routes and class names: typewriter, breakable anywhere.
+\newcommand{\code}[1]{\nolinkurl{#1}}
+% Shell commands: typewriter text that keeps its spaces.
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% ---------- Facts used in several places ----------
+\newcommand{\projectname}{AI Prompt Library \& Workbench}
+\newcommand{\reporttitle}{Phase 4: Core Functionality Implementation -- Traceability Report}
+\newcommand{\repourl}{\url{https://github.com/ebrahim-rabie/AI-Prompt-Library-Workbench}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\small CSAI 203 - Fall 2026 \,|\, \projectname \,|\, Phase 4 Report}
+\fancyfoot[C]{\small Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+% =====================================================================
+\begin{titlepage}
+\centering
+{\large Zewail City of Science, Technology and Innovation\par}
+{\large University of Science and Technology\par}
+{\large School of Computational Sciences and Artificial Intelligence\par}
+\vspace{2cm}
+{\Large CSAI 203 - Fall 2026\par}
+{\Large Introduction to Software Engineering\par}
+\vspace{1.5cm}
+{\LARGE\bfseries \projectname\par}
+\vspace{0.8cm}
+{\Large \reporttitle\par}
+\vspace{1.5cm}
+{\large Team Members:\par}
+\vspace{0.2cm}
+\begin{tabular}{ll}
+Mohamed Tamer   & 202402014 \\
+Hassan Saad     & 202402360 \\
+Mazen Mohamed   & 202400910 \\
+Ebrahim Mohamed & 202401474 \\
+\end{tabular}
+\vfill
+{Representative contact: s-mohmed.refaay@zewailcity.edu.eg\par}
+{05/12/2026\par}
+\end{titlepage}
+
+% =====================================================================
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Introduction}
+
+\subsection{Purpose}
+This report traces every feature implemented in Phase 4 back to the functional requirement (FR) it
+satisfies in our Software Requirements Specification (SRS). For each requirement it names the
+controller, service, views and automated tests that implement it, the team member who built it and the
+pull request that merged it. It also separates the requirements that are complete from those scheduled
+for Phase 5.
+
+\subsection{Scope of Phase 4}
+The course asks for a runnable prototype that implements about 50\% of the SRS, which is at least 10 of
+our 20 functional requirements, built on the Model-View-Controller (MVC) pattern. Our prototype
+implements \textbf{11 functional requirements}: FR-01 to FR-07, FR-09 and FR-11 to FR-13.
+
+\subsection{Sources of the facts in this report}
+Every file name, pull request and commit count below was taken from the \texttt{main}
+branch of our GitHub repository at the time of writing (commit \texttt{6dca1fb}), so it can be checked
+directly:
+\begin{itemize}
+  \item Repository: \repourl
+  \item SRS: \code{docs/CSAI203_SRS_202402014.pdf}; Design: \code{docs/CSAI203_Design_202402014.pdf}
+  \item Pull requests \#1 to \#6, the commit history of \texttt{main}, and the test suite in \code{tests/}
+\end{itemize}
+
+% =====================================================================
+\section{Architecture: MVC in the Code}
+
+The application is a Flask app created by an application factory (\code{src/app/__init__.py}). The
+layers match the architecture in Section 3 of our Design document:
+
+\begin{longtable}{L{2.6cm} L{5.2cm} L{7.3cm}}
+\toprule
+\textbf{Layer} & \textbf{Folder} & \textbf{Contents} \\
+\midrule
+\endhead
+Model & \code{src/app/models/} & SQLAlchemy models for all 10 tables of the data dictionary (users, prompts, versions, variables, tags, collections, ratings, reviews, reports), enums and input validators. \\
+View & \code{src/app/templates/}, \code{src/app/static/} & Jinja2 templates (\code{search.html}, \code{prompt_detail.html}, \code{editor.html}, account and My Prompts pages), CSS and JavaScript. \\
+Controller & \code{src/app/controllers/} & One Flask Blueprint per area: \code{AuthController}, \code{ProfileController}, \code{PromptController}, \code{SearchController}, \code{WorkbenchController}, \code{PageController}. \\
+Service & \code{src/app/services/} & Business rules called by the controllers: \code{AuthService}, \code{PromptService}, \code{VersionService}, \code{SearchService}, \code{WorkbenchService}, \code{TagService}, \code{CollectionService}. \\
+Middleware & \code{src/app/middleware/auth.py} & \code{AuthMiddleware}: sessions, sign-in checks and ownership checks. \\
+Database & \code{migrations/}, \code{deployment/seed.py} & One Alembic migration that creates all 10 tables; a seed script with 15 tags and an administrator account. \\
+\bottomrule
+\end{longtable}
+
+Controllers never query the database directly: they call a service, and the service uses the models.
+Every form is protected against cross-site request forgery, and every change to a prompt checks that
+the signed-in user owns it.
+
+% =====================================================================
+\section{Traceability Matrix: Implemented Requirements}
+
+\subsection{Requirement to code}
+
+\begin{small}
+\begin{longtable}{L{1.2cm} L{2.3cm} L{4.3cm} L{3.8cm} L{2.9cm}}
+\toprule
+\textbf{FR} & \textbf{Name} & \textbf{Controller (route)} & \textbf{Service} & \textbf{Views} \\
+\midrule
+\endhead
+FR-01 & Register Account & \code{AuthController.register} (\code{/register}) & \code{AuthService.register_user}, \code{CollectionService.ensure_favorites} & \code{auth/register.html} \\
+FR-02 & Sign In and Sign Out & \code{AuthController.login}, \code{logout} (\code{/login}, \code{/logout}) & \code{AuthService.authenticate}, \code{AuthMiddleware} & \code{auth/login.html} \\
+FR-03 & Manage Profile & \code{ProfileController.view_profile}, \code{update_profile}, \code{change_password} (\code{/profile}) & \code{AuthService.update_profile}, \code{change_password} & \code{profile.html} \\
+FR-04 & Create Prompt Template & \code{PromptController.save_draft} (\code{/prompts/new}, \code{/prompts/<id>/edit}) & \code{PromptService.create_draft}, \code{update_draft}; \code{TagService.list_all} & \code{editor.html} \\
+FR-05 & Define Template Variables & \code{PromptController.save_draft} & \code{PromptService.sync_variables}; \code{validators.extract_variable_names} & \code{prompts/_variables.html}, \code{prompt_editor.js} \\
+FR-06 & Manage My Prompts & \code{PromptController.list_my_prompts}, \code{delete_draft}, \code{archive}, \code{restore} & \code{PromptService.list_my_prompts}, \code{delete_draft}, \code{archive}, \code{restore} & \code{prompts/my_prompts.html}, \code{prompts/delete_draft.html} \\
+FR-07 & Publish Prompt & \code{PromptController.publish} (\code{/prompts/<id>/publish}) & \code{VersionService.validate_for_publish}; \code{PromptService.lock_draft}, \code{publish} & \code{editor.html}, \code{prompts/my_prompts.html}, \code{prompt_detail.html} \\
+FR-09 & Search Prompts & \code{SearchController.search} (\code{/}, \code{/search}) & \code{SearchService.search_published} & \code{search.html} \\
+FR-11 & View Prompt Details & \code{SearchController.view_details} (\code{/prompts/<id>}) & \code{SearchService.get_prompt_details} & \code{prompt_detail.html} \\
+FR-12 & Test Prompt in the Workbench & \code{WorkbenchController.show_inputs}, \code{generate_preview} & \code{WorkbenchService.build_inputs}, \code{generate_preview}, \code{count_text} & \code{partials/_workbench.html}, \code{workbench.js} \\
+FR-13 & Copy and Export Result & \code{WorkbenchController.export_result} (\code{/prompts/<id>/workbench/export/<format>}) & \code{WorkbenchService.export} & \code{partials/_workbench.html}, \code{workbench.js} \\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\subsection{Requirement to tests, owner and pull request}
+
+\begin{small}
+\begin{longtable}{L{1.2cm} L{6.0cm} L{3.3cm} L{2.2cm} L{1.8cm}}
+\toprule
+\textbf{FR} & \textbf{Tests} & \textbf{Implemented by} & \textbf{Pull request} & \textbf{Status} \\
+\midrule
+\endhead
+FR-01 & \code{integration/test_auth_routes.py}, \code{unit/test_auth_service.py}, \code{unit/test_validators.py} & Mohamed Tamer & \#1 & Complete \\
+FR-02 & \code{integration/test_auth_routes.py}, \code{integration/test_middleware_and_security.py}, \code{unit/test_auth_service.py} & Mohamed Tamer & \#1 & Complete \\
+FR-03 & \code{integration/test_profile_routes.py}, \code{unit/test_auth_service.py} & Mohamed Tamer & \#1 & Complete \\
+FR-04 & \code{integration/test_my_prompts.py}, \code{integration/test_prompt_variables.py} & Hassan Saad & \#2 & Complete \\
+FR-05 & \code{integration/test_prompt_variables.py}, \code{unit/test_validators.py} & Hassan Saad & \#2 & Complete \\
+FR-06 & \code{integration/test_my_prompts.py} & Hassan Saad & \#2 & Complete \\
+FR-07 & \code{integration/test_prompt_publish_and_details.py}, \code{unit/test_version_service.py} & Mazen Mohamed; finished by Mohamed Tamer & \#4, \#6 & Complete \\
+FR-09 & \code{integration/test_search_routes.py} & Ebrahim Mohamed & \#3, \#5 & Complete \\
+FR-11 & \code{integration/test_prompt_publish_and_details.py}, \code{integration/test_workbench_ui.py} & Mazen Mohamed; linked from search by Ebrahim Mohamed & \#4, \#5 & Complete \\
+FR-12 & \code{integration/test_workbench_routes.py}, \code{integration/test_workbench_ui.py}, \code{unit/test_workbench_service.py} & Ebrahim Mohamed & \#3, \#5 & Complete \\
+FR-13 & \code{integration/test_workbench_routes.py}, \code{unit/test_workbench_service.py} & Ebrahim Mohamed & \#3 & Complete \\
+\bottomrule
+\end{longtable}
+\end{small}
+
+Pull request \#6 (Mohamed Tamer) also aligned the names of controllers, services and views with the
+Design document across FR-07, FR-09, FR-11, FR-12 and FR-13 without changing their rules.
+
+% =====================================================================
+\section{Implemented Features}
+
+\subsection*{FR-01 Register Account}
+A guest creates an account with a username of 3 to 30 characters, an email and a password of at least
+8 characters that contains a letter and a digit. Usernames and emails are unique regardless of letter
+case. Registration also creates the user's Favorites collection.
+
+\subsection*{FR-02 Sign In and Sign Out}
+Users sign in with their username or email. Five wrong passwords in a row lock the account for
+15 minutes, a session ends after 60 minutes without activity, and a suspended account sees a clear
+message. Signing out ends the session.
+
+\subsection*{FR-03 Manage Profile}
+A signed-in user edits the display name and a bio of up to 300 characters, and changes the password
+after entering the current one.
+
+\subsection*{FR-04 Create Prompt Template}
+A registered user writes a prompt with a title (5 to 100 characters), a description (up to 500), a
+target model, a template body (up to 5,000 characters) and up to 5 tags. It is saved as a private draft.
+
+\subsection*{FR-05 Define Template Variables}
+Every placeholder written as \texttt{\{\{name\}\}} becomes a variable, up to 10 per prompt. Names use
+letters, digits and underscores (up to 50 characters). Each variable has a label, a type (Text, Long
+Text or Number), an optional default value and a required flag. The editor updates the variable list
+while the user types.
+
+\subsection*{FR-06 Manage My Prompts}
+The My Prompts page has Drafts, Published and Archived tabs. The owner can edit or delete a draft (with
+a confirmation step), archive a published prompt and restore an archived one.
+
+\subsection*{FR-07 Publish Prompt}
+A draft can be published from the Drafts tab, its details page or the editor. Publishing checks that it
+has a title, a description, a target model, 1 to 5 tags, a non-empty template and a variable for every
+placeholder; all problems are listed together. The draft is locked while it is checked, so two requests
+cannot publish or change it at the same time.
+
+\subsection*{FR-09 Search Prompts}
+Anyone can search published prompts by keyword in the title, description or tags, ignoring letter case.
+Results are shown 12 per page.
+
+\subsection*{FR-11 View Prompt Details}
+The details page shows the title, author, description, tags, target model, average rating and number
+of ratings, number of forks, the template with its variables and the visible reviews. A prompt that is
+not published shows ``Prompt not available'' to everyone except its owner.
+
+\subsection*{FR-12 Test Prompt in the Workbench}
+The details page of a published prompt shows one input per variable, filled with its default value.
+The Workbench checks required values and numbers, replaces the placeholders and shows the result with
+its character and word count. Nothing is saved and nothing is sent to an AI model.
+
+\subsection*{FR-13 Copy and Export Result}
+The generated text can be copied to the clipboard or downloaded as \code{.txt}, \code{.md} or
+\code{.json}. The JSON file contains the prompt title, the version number, the values used and the
+generated text.
+
+% =====================================================================
+\section{Requirements Scheduled for Phase 5}
+
+\begin{longtable}{L{1.4cm} L{4.0cm} L{9.7cm}}
+\toprule
+\textbf{FR} & \textbf{Name} & \textbf{Current state} \\
+\midrule
+\endhead
+FR-08 & Manage Prompt Versions & Not started. The \code{prompt_versions} table already exists. \\
+FR-10 & Filter and Sort Results & Not started. Search (FR-09) is in place to build on. \\
+FR-14 & Fork Prompt & Not started. The prompts table already stores the original of a fork. \\
+FR-15 & Manage Collections & Partly prepared: each new user gets a Favorites collection (\code{CollectionService.ensure_favorites}). Creating, renaming and deleting collections is not started. \\
+FR-16 & Rate Prompt & Not started. Ratings are already shown on the details page. \\
+FR-17 & Review Prompt & Not started. Visible reviews are already shown on the details page. \\
+FR-18 & Report Content & Not started. \\
+FR-19 & Moderate Reports & Not started. \\
+FR-20 & Manage Tags & Partly prepared: 15 tags are seeded and listed in the editor (\code{TagService.list_all}). Adding, renaming and deleting tags is not started. \\
+\bottomrule
+\end{longtable}
+
+% =====================================================================
+\section{Team Contribution and GitHub Process}
+
+Each member worked on their own branch and merged it into \texttt{main} through a pull request. No work
+branch was deleted.
+
+\begin{longtable}{L{0.9cm} L{1.9cm} L{2.7cm} L{6.5cm} L{2.5cm}}
+\caption{Pull requests into \texttt{main}}\label{tab:prs}\\
+\toprule
+\textbf{PR} & \textbf{Branch} & \textbf{Author} & \textbf{Title} & \textbf{Merged} \\
+\midrule
+\endhead
+\#1 & \texttt{mido} & Mohamed Tamer & Phase 4: project foundation + accounts module (FR-01 to FR-03) & 28/11/2026 \\
+\#2 & \texttt{Hassan} & Hassan Saad & feat(prompts): add draft editor, live variables, and My Prompts & 05/12/2026 \\
+\#3 & \texttt{Ebrahim} & Ebrahim Mohamed & feat: add prompt search and Workbench preview/export & 05/12/2026 \\
+\#4 & \texttt{Mazen} & Mazen Mohamed & Mazen & 05/12/2026 \\
+\#5 & \texttt{Ebrahim} & Ebrahim Mohamed & feat: connect prompt search and Workbench to details & 05/12/2026 \\
+\#6 & \texttt{mido} & Mohamed Tamer & Phase 4: finish publishing UI and align the code with the Design & 05/12/2026 \\
+\bottomrule
+\end{longtable}
+
+The table below counts the commits on \texttt{main} by author, without merge commits, as reported by
+\cmd{git log -{}-no-merges -{}-shortstat}. It includes the repository setup and the SRS and Design
+documents committed in earlier phases.
+
+\begin{longtable}{L{3.0cm} L{2.9cm} L{1.7cm} L{2.6cm} L{4.3cm}}
+\toprule
+\textbf{Member} & \textbf{GitHub} & \textbf{Commits} & \textbf{Lines (+/-)} & \textbf{Main areas} \\
+\midrule
+\endhead
+Mohamed Tamer & \texttt{midooo-o} & 13 & +5,079 / -781 & Project foundation, data model, migration, accounts (FR-01 to FR-03), publishing UI and Design alignment \\
+Ebrahim Mohamed & \texttt{ebrahim-rabie} & 8 & +1,303 / -56 & Search (FR-09), Workbench (FR-12, FR-13) \\
+Hassan Saad & \texttt{hassansaad318} & 4 & +898 / -29 & Draft editor, variables, My Prompts (FR-04 to FR-06) \\
+Mazen Mohamed & \texttt{mezoo191} & 5 & +614 / -24 & Prompt details (FR-11), publishing (FR-07) \\
+\bottomrule
+\end{longtable}
+
+
+\end{document}

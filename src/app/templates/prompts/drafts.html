@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}My drafts{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>My drafts</h1>
+  <p class="lead">Open a saved draft to review its content and publish it.</p>
+  {% if drafts %}
+    <ul>
+      {% for draft in drafts %}
+        <li><strong>{{ draft.title or "Untitled draft" }}</strong>
+          <a href="{{ url_for('prompts.publish_draft', prompt_id=draft.id) }}">Review and publish</a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>You have no saved drafts yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

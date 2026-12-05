@@ -255,6 +255,18 @@ textarea { resize: vertical; }
   white-space: nowrap;
 }
 
+.prompt-template {
+  max-width: 100%;
+  margin: 0;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  font: 0.95rem/1.6 var(--font-mono);
+}
+
 /* ---------- published prompt search ---------- */
 .search-page { padding: 8px 0; }
 .search-page__header { max-width: 760px; margin-bottom: 28px; }

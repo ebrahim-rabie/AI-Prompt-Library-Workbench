@@ -322,6 +322,45 @@ textarea { resize: vertical; }
   .pagination__step, .pagination__page { min-width: 34px; padding: 6px 8px; }
 }
 
+/* ---------- prompt Workbench ---------- */
+.workbench { margin-top: 28px; }
+.workbench__header { margin-bottom: 20px; }
+.workbench__header .eyebrow { margin-bottom: 4px; }
+.workbench__header h2 { margin-bottom: 6px; }
+.workbench__header .field__hint { max-width: 65ch; }
+.required-mark { color: var(--danger); font-size: 0.85em; font-weight: 500; }
+.workbench__field { max-width: 760px; }
+.workbench__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.workbench__status { flex: 1 1 220px; min-width: 0; margin: 0; color: var(--ink-soft); }
+.workbench__result { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 20px; }
+.workbench__result[hidden] { display: none; }
+.workbench__result-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.workbench__result-heading h3 { margin: 0; font-size: 1.05rem; }
+.workbench__counts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; }
+.workbench__counts div { display: flex; gap: 6px; }
+.workbench__counts dt { color: var(--ink-soft); }
+.workbench__counts dd { margin: 0; font-weight: 600; }
+.workbench__output {
+  max-height: 480px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding: 16px;
+  font: 0.95rem/1.6 var(--font-mono);
+}
+.export-control { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--ink-soft); }
+.export-control select { width: auto; max-width: 100%; }
+
+@media (max-width: 520px) {
+  .workbench.panel { padding: 18px; }
+  .workbench__actions > .btn, .export-control { width: 100%; }
+  .export-control select { flex: 1; }
+  .workbench__status { flex-basis: 100%; }
+}
+
 /* ---------- error pages ---------- */
 .error-page__code { color: var(--ink-soft); font-family: var(--font-mono); margin-bottom: 4px; }
 

@@ -90,6 +90,16 @@ def test_home_cards_show_prompt_metadata_and_rating_count(client, db, make_user)
     assert "Forks</dt><dd>3" in page
 
 
+def test_home_prompt_title_links_to_prompt_details(client, db, make_user):
+    owner = make_user("detaillinkowner")
+    prompt = _prompt(db, owner, title="Open prompt details")
+    db.session.commit()
+
+    page = client.get("/").get_data(as_text=True)
+
+    assert f'<a href="/prompts/{prompt.id}">{prompt.title}</a>' in page
+
+
 def test_pagination_keeps_search_query_and_shows_empty_state(client, db, make_user):
     owner = make_user("paginationowner")
     for index in range(13):

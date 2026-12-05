@@ -22,7 +22,9 @@
       {% for prompt in search_results.items %}
         <article class="prompt-card">
           <div class="prompt-card__body">
-            <h2 class="prompt-card__title">{{ prompt.title }}</h2>
+            <h2 class="prompt-card__title">
+              <a href="{{ url_for('prompts.details', prompt_id=prompt.id) }}">{{ prompt.title }}</a>
+            </h2>
             {% if prompt.description %}
               <p class="prompt-card__description">{{ prompt.description }}</p>
             {% endif %}

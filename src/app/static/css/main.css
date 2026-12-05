@@ -3,16 +3,17 @@
    Responsive from 360 px to 1920 px without horizontal scrolling (NFR-05). */
 
 :root {
-  --ink: #1b2230;
-  --ink-soft: #4a5568;
-  --paper: #f5f7fa;
+  /* "Warm amber" palette chosen by the team; every text pair meets WCAG AA (4.5:1). */
+  --ink: #1c1917;
+  --ink-soft: #57534e;
+  --paper: #fafaf9;
   --surface: #ffffff;
-  --line: #d7dde6;
-  --accent: #0e6e66;
-  --accent-hover: #0a5650;
-  --accent-tint: #e3f2f0;
-  --var-bg: #ffe7a3;      /* highlighter colour for {{placeholders}} */
-  --var-ink: #5c4300;
+  --line: #e7e5e4;
+  --accent: #b45309;
+  --accent-hover: #92400e;
+  --accent-tint: #fef3c7;
+  --var-bg: #dbeafe;      /* blue chip for {{placeholders}}, apart from the amber accent */
+  --var-ink: #1e3a8a;
   --danger: #b42318;
   --danger-bg: #fdecea;
   --success: #1e7b45;

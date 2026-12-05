@@ -9,7 +9,7 @@
   {{ csrf_field() }}
   <p class="my-prompts__summary">Delete <strong>{{ draft.title }}</strong> permanently?</p>
   <div class="actions">
-    <a class="btn btn--secondary" href="{{ url_for('prompts.my_prompts') }}">Cancel</a>
+    <a class="btn btn--secondary" href="{{ url_for('prompts.list_my_prompts') }}">Cancel</a>
     <button class="btn btn--danger" type="submit" name="confirm" value="yes">Delete Draft</button>
   </div>
 </form>

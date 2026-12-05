@@ -23,7 +23,7 @@
         <article class="prompt-card">
           <div class="prompt-card__body">
             <h2 class="prompt-card__title">
-              <a href="{{ url_for('prompts.details', prompt_id=prompt.id) }}">{{ prompt.title }}</a>
+              <a href="{{ url_for('search.view_details', prompt_id=prompt.id) }}">{{ prompt.title }}</a>
             </h2>
             {% if prompt.description %}
               <p class="prompt-card__description">{{ prompt.description }}</p>
@@ -50,7 +50,7 @@
     {% if search_results.pages > 1 %}
       <nav class="pagination" aria-label="Search result pages">
         {% if search_results.has_prev %}
-          <a class="pagination__step" href="{{ url_for('pages.home', q=query, page=search_results.prev_num) }}" rel="prev">Previous</a>
+          <a class="pagination__step" href="{{ url_for('search.search', q=query, page=search_results.prev_num) }}" rel="prev">Previous</a>
         {% else %}
           <span class="pagination__step pagination__step--disabled" aria-disabled="true">Previous</span>
         {% endif %}
@@ -62,7 +62,7 @@
                 {% if page_number == search_results.page %}
                   <span class="pagination__page pagination__page--current" aria-current="page">{{ page_number }}</span>
                 {% else %}
-                  <a class="pagination__page" href="{{ url_for('pages.home', q=query, page=page_number) }}">{{ page_number }}</a>
+                  <a class="pagination__page" href="{{ url_for('search.search', q=query, page=page_number) }}">{{ page_number }}</a>
                 {% endif %}
               </li>
             {% else %}
@@ -72,7 +72,7 @@
         </ol>
 
         {% if search_results.has_next %}
-          <a class="pagination__step" href="{{ url_for('pages.home', q=query, page=search_results.next_num) }}" rel="next">Next</a>
+          <a class="pagination__step" href="{{ url_for('search.search', q=query, page=search_results.next_num) }}" rel="next">Next</a>
         {% else %}
           <span class="pagination__step pagination__step--disabled" aria-disabled="true">Next</span>
         {% endif %}
@@ -82,7 +82,7 @@
     <section class="search-empty" aria-labelledby="empty-heading">
       <h2 id="empty-heading">No prompts found</h2>
       {% if query %}
-        <p>Try another keyword, or <a href="{{ url_for('pages.home') }}">browse all published prompts</a>.</p>
+        <p>Try another keyword, or <a href="{{ url_for('search.search') }}">browse all published prompts</a>.</p>
       {% else %}
         <p>There are no published prompts to show yet. Please check back later.</p>
       {% endif %}

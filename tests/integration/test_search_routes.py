@@ -124,3 +124,14 @@ def test_home_login_and_faq_navigation_still_works(client):
     assert home.status_code == login.status_code == faq.status_code == 200
     assert 'href="/faq"' in home.get_data(as_text=True)
     assert 'href="/login"' in home.get_data(as_text=True)
+
+
+def test_search_path_shows_the_same_results_as_home(client, db, make_user):
+    owner = make_user("searchpath")
+    _prompt(db, owner, title="Needle in search path")
+    db.session.commit()
+
+    response = client.get("/search?q=needle")
+
+    assert response.status_code == 200
+    assert "Needle in search path" in response.get_data(as_text=True)

@@ -7,9 +7,9 @@ Usage in a controller:
 
     from ..middleware.auth import AuthMiddleware
 
-    @bp.route("/prompts/<int:prompt_id>/edit")
+    @bp.route(PROMPT_URL + "/edit")
     @AuthMiddleware.require_login
-    def edit_draft(prompt_id):
+    def save_draft(prompt_id):
         prompt = ...
         AuthMiddleware.check_ownership(prompt.owner_id)   # 403 when not the owner
 

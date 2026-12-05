@@ -33,7 +33,8 @@
     <textarea id="{{ field_id }}" name="{{ name }}" rows="{{ rows }}"
               {%- if maxlength %} maxlength="{{ maxlength }}"{% endif %}
               {%- if hint or error %} aria-describedby="{% if hint %}{{ field_id }}-hint {% endif %}{% if error %}{{ field_id }}-error{% endif %}"{% endif %}
-              {%- if error %} aria-invalid="true"{% endif %}>{{ value or '' }}</textarea>
+              {%- if error %} aria-invalid="true"{% endif %}>
+{{ value or '' }}</textarea>
     {% if hint %}<p class="field__hint" id="{{ field_id }}-hint">{{ hint }}</p>{% endif %}
     {% if error %}<p class="field__error" id="{{ field_id }}-error">{{ error }}</p>{% endif %}
   </div>

@@ -75,11 +75,13 @@ def _register_blueprints(app):
     from .controllers.auth_controller import auth_bp
     from .controllers.page_controller import page_bp
     from .controllers.profile_controller import profile_bp
+    from .controllers.prompt_controller import prompt_bp
 
     app.register_blueprint(page_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(profile_bp)
-    # Teammates register their Blueprints here (prompts, search, workbench, ...).
+    app.register_blueprint(prompt_bp)
+    # Teammates register their Blueprints here (search, workbench, ...).
 
 
 def _check_production_settings(app):

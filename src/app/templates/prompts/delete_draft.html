@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "partials/_forms.html" import csrf_field %}
+{% block title %}Delete Draft{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+
+{% block content %}
+<h1>Delete Draft?</h1>
+<form class="panel" method="post" action="{{ url_for('prompts.delete_draft', prompt_id=draft.id) }}">
+  {{ csrf_field() }}
+  <p class="my-prompts__summary">Delete <strong>{{ draft.title }}</strong> permanently?</p>
+  <div class="actions">
+    <a class="btn btn--secondary" href="{{ url_for('prompts.my_prompts') }}">Cancel</a>
+    <button class="btn btn--danger" type="submit" name="confirm" value="yes">Delete Draft</button>
+  </div>
+</form>
+{% endblock %}

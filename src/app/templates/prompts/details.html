@@ -26,23 +26,30 @@
         <li>{{ tag.name }}</li>
       {% endfor %}
     </ul>
-    <h2>Template</h2>
-    <pre class="prompt-template">{{ version.template_body if version else '' }}</pre>
-    <h2>Variables</h2>
-    {% if version and version.variables %}
-      <ul>
-        {% for variable in version.variables %}
-          <li>
-            <code>{{ '{{' }}{{ variable.name }}{{ '}}' }}</code>
-            {{ variable.label }} ({{ variable.data_type }})
-            {% if variable.default_value %}<span>Default: {{ variable.default_value }}</span>{% endif %}
-            {% if variable.is_required %}<span>Required</span>{% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p>This prompt has no variables.</p>
-    {% endif %}
+    <div class="prompt-details__workspace">
+      <section class="prompt-details__template" aria-label="Prompt template and variables">
+        <h2>Template</h2>
+        <pre class="prompt-template">{{ version.template_body if version else '' }}</pre>
+        <h2>Variables</h2>
+        {% if version and version.variables %}
+          <ul>
+            {% for variable in version.variables %}
+              <li>
+                <code>{{ '{{' }}{{ variable.name }}{{ '}}' }}</code>
+                {{ variable.label }} ({{ variable.data_type }})
+                {% if variable.default_value %}<span>Default: {{ variable.default_value }}</span>{% endif %}
+                {% if variable.is_required %}<span>Required</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>This prompt has no variables.</p>
+        {% endif %}
+      </section>
+      {% if prompt.status == 'Published' and version %}
+        {% include "partials/_workbench.html" %}
+      {% endif %}
+    </div>
     {% if prompt.original_prompt_id %}
       <p><a href="{{ url_for('prompts.details', prompt_id=prompt.original_prompt_id) }}">View original prompt</a></p>
     {% endif %}

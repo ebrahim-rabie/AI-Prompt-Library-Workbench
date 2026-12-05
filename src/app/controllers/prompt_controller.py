@@ -1,20 +1,21 @@
-"""Prompt routes: draft editor, My Prompts, publishing, and details (FR-04 to FR-07, FR-11, UC-07)."""
+"""PromptController (Design Figure 3) - My Prompts, the draft editor and publishing.
+
+FR-04 to FR-07; Design Figures 5 and 6. The prompt details page is SearchController.view_details().
+"""
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
-from ..extensions import db
 from ..middleware.auth import AuthMiddleware
-from ..models import Prompt, Review, Tag
-from ..models.enums import PromptStatus, ReviewStatus, TargetModel, VarType
+from ..models.enums import PromptStatus, TargetModel, VarType
 from ..models.validators import PLACEHOLDER_RE, extract_variable_names
 from ..services.errors import ValidationError
-from ..services.prompt_publish_service import PromptPublishService
-from ..services.prompt_service import MAX_VARIABLES, PromptService
+from ..services.prompt_service import MAX_VARIABLES, NOT_A_DRAFT, PromptService
+from ..services.tag_service import TagService
+from ..services.version_service import VersionService
+from . import PROMPT_URL
 
 prompt_bp = Blueprint("prompts", __name__)
-MAX_PROMPT_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
-PROMPT_URL = f"/prompts/<int(min=1, max={MAX_PROMPT_ID}):prompt_id>"
 MY_PROMPTS_TABS = {
     "drafts": PromptStatus.DRAFT,
     "published": PromptStatus.PUBLISHED,
@@ -23,9 +24,24 @@ MY_PROMPTS_TABS = {
 
 
 def _owned_prompt(prompt_id):
-    prompt = db.get_or_404(Prompt, prompt_id)
+    prompt = PromptService.get_prompt(prompt_id)
+    if prompt is None:
+        abort(404)
     AuthMiddleware.check_ownership(prompt.owner_id)
     return prompt
+
+
+def _owned_draft(prompt_id):
+    draft = _owned_prompt(prompt_id)
+    if draft.status != PromptStatus.DRAFT:
+        abort(404)
+    return draft
+
+
+def _no_longer_draft(prompt_id, message):
+    """Another request changed the draft's status first: show the prompt as it is now."""
+    flash(message, "error")
+    return redirect(url_for("search.view_details", prompt_id=prompt_id))
 
 
 def _read_form():
@@ -50,17 +66,31 @@ def _read_form():
     }
 
 
-def _render_editor(heading, values=None, errors=None, status=200):
-    tags = db.session.scalars(db.select(Tag).order_by(Tag.name)).all()
+def _saved_values(draft):
+    """The editor fields of a saved draft."""
+    version = draft.latest_version()
+    return {
+        "title": draft.title,
+        "description": draft.description,
+        "target_model": draft.target_model,
+        "template_body": version.template_body if version else "",
+        "tag_ids": [str(tag.id) for tag in draft.tags],
+        "variables": {variable.name: variable for variable in version.variables} if version else {},
+    }
+
+
+def _render_editor(draft=None, values=None, errors=None, status=200):
+    """The editor (Design Figure 13). `draft` is None for a new prompt that is not saved yet."""
     values = values or {}
     variable_names = extract_variable_names(values.get("template_body", ""))[:MAX_VARIABLES]
     return render_template(
-        "prompts/editor.html",
-        heading=heading,
+        "editor.html",
+        heading="Edit Draft" if draft else "New Prompt",
+        draft=draft,
         values=values,
         errors=errors or {},
         target_models=TargetModel.ALL,
-        tags=tags,
+        tags=TagService.list_all(),
         variable_names=variable_names,
         variable_types=((VarType.TEXT, "Text"), (VarType.LONG_TEXT, "Long Text"), (VarType.NUMBER, "Number")),
         max_variables=MAX_VARIABLES,
@@ -68,80 +98,45 @@ def _render_editor(heading, values=None, errors=None, status=200):
     ), status
 
 
-def _render_publish(prompt, errors=None, status=200):
-    return render_template(
-        "prompts/publish.html",
-        prompt=prompt,
-        version=prompt.latest_version(),
-        errors=errors or {},
-    ), status
-
-
 @prompt_bp.get("/my-prompts")
 @AuthMiddleware.require_login
-def my_prompts():
+def list_my_prompts():
     tab = request.args.get("tab", "drafts")
     if tab not in MY_PROMPTS_TABS:
         abort(404)
 
-    prompts = db.session.scalars(
-        db.select(Prompt)
-        .where(Prompt.owner_id == g.user.id, Prompt.status == MY_PROMPTS_TABS[tab])
-        .order_by(Prompt.created_at.desc(), Prompt.id.desc())
-    ).all()
+    prompts = PromptService.list_my_prompts(g.user, MY_PROMPTS_TABS[tab])
     return render_template("prompts/my_prompts.html", prompts=prompts, tab=tab, tabs=MY_PROMPTS_TABS)
 
 
-@prompt_bp.route("/prompts/new", methods=["GET", "POST"])
-@AuthMiddleware.require_login
-def new_draft():
-    if request.method != "POST":
-        return _render_editor("New Prompt")
-
-    values = _read_form()
-    try:
-        draft = PromptService.create_draft(g.user, **values)
-    except ValidationError as exc:
-        return _render_editor("New Prompt", values, exc.errors, status=400)
-
-    flash("Draft saved.", "success")
-    return redirect(url_for("prompts.edit_draft", prompt_id=draft.id))
-
-
+@prompt_bp.route("/prompts/new", methods=["GET", "POST"], defaults={"prompt_id": None})
 @prompt_bp.route(f"{PROMPT_URL}/edit", methods=["GET", "POST"])
 @AuthMiddleware.require_login
-def edit_draft(prompt_id):
-    draft = _owned_prompt(prompt_id)
-    if draft.status != PromptStatus.DRAFT:
-        abort(404)
-
+def save_draft(prompt_id):
+    """Create a draft (no ID yet) or save the owner's draft (Design Figure 5)."""
+    draft = _owned_draft(prompt_id) if prompt_id is not None else None
     if request.method != "POST":
-        version = draft.latest_version()
-        return _render_editor("Edit Draft", {
-            "title": draft.title,
-            "description": draft.description,
-            "target_model": draft.target_model,
-            "template_body": version.template_body if version else "",
-            "tag_ids": [str(tag.id) for tag in draft.tags],
-            "variables": {variable.name: variable for variable in version.variables} if version else {},
-        })
+        return _render_editor(draft, _saved_values(draft) if draft else None)
 
     values = _read_form()
     try:
-        PromptService.update_draft(draft, **values)
+        if draft is None:
+            draft = PromptService.create_draft(g.user, **values)
+        else:
+            PromptService.update_draft(draft, **values)
     except ValidationError as exc:
-        return _render_editor("Edit Draft", values, exc.errors, status=400)
+        if draft is not None and "status" in exc.errors:
+            return _no_longer_draft(draft.id, exc.errors["status"])
+        return _render_editor(draft, values, exc.errors, status=400)
 
     flash("Draft saved.", "success")
-    return redirect(url_for("prompts.edit_draft", prompt_id=draft.id))
+    return redirect(url_for("prompts.save_draft", prompt_id=draft.id))
 
 
 @prompt_bp.route(f"{PROMPT_URL}/delete", methods=["GET", "POST"])
 @AuthMiddleware.require_login
 def delete_draft(prompt_id):
-    draft = _owned_prompt(prompt_id)
-    if draft.status != PromptStatus.DRAFT:
-        abort(404)
+    draft = _owned_draft(prompt_id)
     if request.method != "POST":
         return render_template("prompts/delete_draft.html", draft=draft)
     if request.form.get("confirm") != "yes":
@@ -153,91 +148,86 @@ def delete_draft(prompt_id):
         flash(exc.errors["status"], "error")
     else:
         flash("Draft deleted.", "success")
-    return redirect(url_for("prompts.my_prompts"))
+    return redirect(url_for("prompts.list_my_prompts"))
 
 
-@prompt_bp.post(f"{PROMPT_URL}/<any(archive,restore):action>")
+@prompt_bp.post(f"{PROMPT_URL}/publish")
 @AuthMiddleware.require_login
-def change_status(prompt_id, action):
-    prompt = _owned_prompt(prompt_id)
-    if action == "archive":
-        change = PromptService.archive_prompt
-        old_tab, new_tab = "published", "archived"
-        message = "Prompt archived."
-    else:
-        change = PromptService.restore_prompt
-        old_tab, new_tab = "archived", "published"
-        message = "Prompt restored."
+def publish(prompt_id):
+    """Publish the owner's draft after VersionService checks it (Design Figure 6).
 
+    From the editor the open form is saved first; from My Prompts or the details
+    page the saved draft is published as it is. All problems are shown in the editor.
+    """
+    draft = _owned_draft(prompt_id)
+    if "template_body" in request.form:
+        values = _read_form()
+        try:
+            PromptService.update_draft(draft, **values)
+        except ValidationError as exc:
+            if "status" in exc.errors:
+                return _no_longer_draft(prompt_id, exc.errors["status"])
+            # The form could not be saved; list the publish problems with the save errors.
+            errors = {**VersionService.publish_problems_in_form(values), **exc.errors}
+            return _render_editor(draft, values, errors, status=400)
+        except SQLAlchemyError:
+            return _publish_failed(prompt_id)
+
+    try:
+        draft = PromptService.lock_draft(prompt_id, g.user)
+        if draft is None:
+            return _no_longer_draft(prompt_id, NOT_A_DRAFT)
+        VersionService.validate_for_publish(draft)
+        PromptService.publish(draft)
+    except ValidationError as exc:
+        if "status" in exc.errors:
+            return _no_longer_draft(prompt_id, exc.errors["status"])
+        values = _saved_values(draft)
+        PromptService.release_lock()
+        return _render_editor(draft, values, exc.errors, status=400)
+    except SQLAlchemyError:
+        return _publish_failed(prompt_id)
+
+    flash("Prompt published.", "success")
+    return redirect(url_for("search.view_details", prompt_id=draft.id))
+
+
+def _publish_failed(prompt_id):
+    """A database error stopped the save or the publish: show the draft again with a 503."""
+    PromptService.release_lock()
+    try:
+        draft = PromptService.get_prompt(prompt_id)
+    except SQLAlchemyError:
+        abort(503)  # the database is still unavailable
+    if draft is None:
+        abort(404)
+    if draft.status != PromptStatus.DRAFT:
+        return _no_longer_draft(prompt_id, NOT_A_DRAFT)
+    errors = {"database": "Publishing could not be completed. Try again."}
+    return _render_editor(draft, _saved_values(draft), errors, status=503)
+
+
+@prompt_bp.post(f"{PROMPT_URL}/archive")
+@AuthMiddleware.require_login
+def archive(prompt_id):
+    """Remove a published prompt from the search; forks and collections keep it."""
+    return _change_status(prompt_id, PromptService.archive, "published", "archived", "Prompt archived.")
+
+
+@prompt_bp.post(f"{PROMPT_URL}/restore")
+@AuthMiddleware.require_login
+def restore(prompt_id):
+    """Publish an archived prompt again."""
+    return _change_status(prompt_id, PromptService.restore, "archived", "published", "Prompt restored.")
+
+
+def _change_status(prompt_id, change, old_tab, new_tab, message):
+    prompt = _owned_prompt(prompt_id)
     try:
         change(prompt)
     except ValidationError as exc:
         flash(exc.errors["status"], "error")
-        return redirect(url_for("prompts.my_prompts", tab=old_tab))
+        return redirect(url_for("prompts.list_my_prompts", tab=old_tab))
 
     flash(message, "success")
-    return redirect(url_for("prompts.my_prompts", tab=new_tab))
-
-
-@prompt_bp.route("/prompts/drafts")
-@AuthMiddleware.require_login
-def my_drafts():
-    drafts = (g.user.prompts.filter_by(status=PromptStatus.DRAFT)
-              .order_by(Prompt.created_at.desc()).all())
-    return render_template("prompts/drafts.html", drafts=drafts)
-
-
-@prompt_bp.route("/prompts/<int:prompt_id>/publish", methods=["GET", "POST"])
-@AuthMiddleware.require_login
-def publish_draft(prompt_id):
-    prompt = db.session.get(Prompt, prompt_id)
-    if prompt is None:
-        abort(404)
-    AuthMiddleware.check_ownership(prompt.owner_id)
-    if prompt.status != PromptStatus.DRAFT:
-        abort(404)
-
-    if request.method == "GET":
-        return _render_publish(prompt)
-    try:
-        published = PromptPublishService.publish(prompt.id, g.user.id)
-    except ValidationError as exc:
-        return _render_publish(prompt, errors=exc.errors, status=400)
-    except SQLAlchemyError:
-        db.session.rollback()
-        return _render_publish(
-            prompt,
-            errors={"database": "Publishing could not be completed. Try again."},
-            status=503,
-        )
-
-    if published is None:
-        abort(404)
-    flash("Prompt published.", "success")
-    return redirect(url_for("prompts.details", prompt_id=published.id))
-
-
-@prompt_bp.route("/prompts/<int:prompt_id>")
-def details(prompt_id):
-    prompt = db.session.get(Prompt, prompt_id)
-    if prompt is None:
-        abort(404)
-    viewer = g.get("user")
-    is_owner = viewer is not None and viewer.id == prompt.owner_id
-    if prompt.status != PromptStatus.PUBLISHED and not is_owner:
-        return render_template("prompts/details.html", unavailable=True), 200
-
-    version = prompt.latest_version()
-    reviews = (
-        Review.query.filter_by(prompt_id=prompt.id, status=ReviewStatus.VISIBLE)
-        .order_by(Review.created_at.desc())
-        .all()
-    )
-    return render_template(
-        "prompts/details.html",
-        prompt=prompt,
-        version=version,
-        reviews=reviews,
-        is_owner=is_owner,
-        unavailable=False,
-    )
+    return redirect(url_for("prompts.list_my_prompts", tab=new_tab))

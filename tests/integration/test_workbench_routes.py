@@ -147,3 +147,32 @@ def test_workbench_preview_requires_csrf_when_protection_is_enabled(monkeypatch)
         finally:
             _db.session.remove()
             _db.drop_all()
+
+
+def test_show_inputs_lists_variables_of_published_prompts_only(client, db, make_user):
+    owner = make_user("showinputs")
+    published = _make_prompt(db, owner)
+    draft = _make_prompt(db, owner, status=PromptStatus.DRAFT)
+    db.session.commit()
+
+    response = client.get(f"/prompts/{published.id}/workbench")
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "title": "A / useful prompt",
+        "version_number": 1,
+        "inputs": [{"name": "name", "label": "Name", "data_type": "Text",
+                    "default_value": "", "is_required": True}],
+    }
+    assert client.get(f"/prompts/{draft.id}/workbench").status_code == 404
+
+
+@pytest.mark.parametrize("export_format", ["txt", "md", "json"])
+def test_export_content_type_names_the_charset_once(client, db, make_user, export_format):
+    owner = make_user(f"charset{export_format}")
+    prompt = _make_prompt(db, owner)
+    db.session.commit()
+
+    response = client.post(f"/prompts/{prompt.id}/workbench/export/{export_format}", json={"name": "Ada"})
+
+    assert response.headers["Content-Type"].lower().count("charset=utf-8") == 1

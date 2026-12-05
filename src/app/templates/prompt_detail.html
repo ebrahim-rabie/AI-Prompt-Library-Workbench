@@ -46,16 +46,20 @@
           <p>This prompt has no variables.</p>
         {% endif %}
       </section>
-      {% if prompt.status == 'Published' and version %}
+      {% if workbench_inputs is not none %}
         {% include "partials/_workbench.html" %}
       {% endif %}
     </div>
     {% if prompt.original_prompt_id %}
-      <p><a href="{{ url_for('prompts.details', prompt_id=prompt.original_prompt_id) }}">View original prompt</a></p>
+      <p><a href="{{ url_for('search.view_details', prompt_id=prompt.original_prompt_id) }}">View original prompt</a></p>
     {% endif %}
     {% if is_owner and prompt.status == 'Draft' %}
       <div class="actions">
-        <a class="btn btn--primary" href="{{ url_for('prompts.publish_draft', prompt_id=prompt.id) }}">Publish draft</a>
+        <a class="btn btn--secondary" href="{{ url_for('prompts.save_draft', prompt_id=prompt.id) }}">Edit draft</a>
+        <form method="post" action="{{ url_for('prompts.publish', prompt_id=prompt.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn--primary" type="submit">Publish draft</button>
+        </form>
       </div>
     {% endif %}
     <section aria-labelledby="reviews-heading">

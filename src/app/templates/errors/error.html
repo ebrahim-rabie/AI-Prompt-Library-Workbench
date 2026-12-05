@@ -11,7 +11,7 @@
     {% if code == 401 %}
       <a class="btn btn--primary" href="{{ url_for('auth.login', next=next_url) }}">Sign in</a>
     {% endif %}
-    <a class="btn btn--secondary" href="{{ url_for('pages.home') }}">Go to the home page</a>
+    <a class="btn btn--secondary" href="{{ url_for('search.search') }}">Go to the home page</a>
   </div>
 </section>
 {% endblock %}

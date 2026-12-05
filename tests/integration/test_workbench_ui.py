@@ -3,6 +3,7 @@ from flask import render_template
 
 from app.models import Prompt, PromptVariable, PromptVersion
 from app.models.enums import PromptStatus
+from app.services.workbench_service import WorkbenchService
 from tests.conftest import sign_in
 
 
@@ -21,7 +22,8 @@ def test_workbench_partial_renders_latest_version_fields_and_safe_dom_hooks(app,
     db.session.commit()
 
     with app.test_request_context("/"):
-        markup = render_template("partials/_workbench.html", prompt=prompt, version=version)
+        markup = render_template("partials/_workbench.html", prompt=prompt, version=version,
+                                 workbench_inputs=WorkbenchService.build_inputs(version))
 
     script_response = client.get("/static/js/workbench.js")
     script = script_response.get_data(as_text=True)

@@ -10,8 +10,14 @@
     <ul>{% for message in errors.values() %}<li>{{ message }}</li>{% endfor %}</ul>
   </section>
 {% endif %}
-<form class="panel" method="post" novalidate
-      action="{{ url_for('prompts.save_draft', prompt_id=draft.id) if draft else url_for('prompts.save_draft') }}">
+{% if version_prompt %}
+  {% set save_action = url_for('versions.create_version', prompt_id=version_prompt.id) %}
+{% elif draft %}
+  {% set save_action = url_for('prompts.save_draft', prompt_id=draft.id) %}
+{% else %}
+  {% set save_action = url_for('prompts.save_draft') %}
+{% endif %}
+<form class="panel" method="post" novalidate action="{{ save_action }}">
   {{ csrf_field() }}
   {{ field("title", "Title", values.title, errors.title,
            hint="5 to 100 characters.", required=True, maxlength=100) }}
@@ -43,14 +49,22 @@
   {{ textarea("template_body", "Template text", values.template_body, errors.template_body,
               hint="Optional, up to 5,000 characters.", rows=10, maxlength=5000) }}
   {% include "prompts/_variables.html" %}
+  {% if version_prompt %}
+    {{ field("change_note", "Change note (optional)", values.change_note, errors.change_note,
+             maxlength=max_change_note_length) }}
+  {% endif %}
   <div class="actions">
-    <button type="submit" class="btn btn--secondary">Save Draft</button>
+    {% if version_prompt %}
+      <button type="submit" class="btn btn--primary">Save New Version</button>
+    {% else %}
+      <button type="submit" class="btn btn--secondary">Save Draft</button>
+    {% endif %}
     {% if draft %}
       <button type="submit" class="btn btn--primary"
               formaction="{{ url_for('prompts.publish', prompt_id=draft.id) }}">Publish</button>
     {% endif %}
   </div>
-  {% if not draft %}<p class="field__hint">Save the draft first, then you can publish it.</p>{% endif %}
+  {% if not draft and not version_prompt %}<p class="field__hint">Save the draft first, then you can publish it.</p>{% endif %}
 </form>
 {% endblock %}
 

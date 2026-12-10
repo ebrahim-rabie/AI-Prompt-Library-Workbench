@@ -35,6 +35,10 @@
             <a class="btn btn--ghost" href="{{ url_for('prompts.delete_draft', prompt_id=prompt.id) }}"
                aria-label="Delete {{ prompt.title }}">Delete</a>
           {% else %}
+            {% if tab == 'published' %}
+              <a class="btn btn--secondary" href="{{ url_for('versions.create_version', prompt_id=prompt.id) }}"
+                 aria-label="Edit {{ prompt.title }}">Edit</a>
+            {% endif %}
             {% set action = 'archive' if tab == 'published' else 'restore' %}
             <form method="post" action="{{ url_for('prompts.' ~ action, prompt_id=prompt.id) }}">
               {{ csrf_field() }}

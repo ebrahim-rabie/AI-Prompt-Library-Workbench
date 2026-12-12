@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "partials/_forms.html" import csrf_field %}
+{% block title %}Delete Collection{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+
+{% block content %}
+<h1>Delete Collection?</h1>
+<form class="panel" method="post" action="{{ url_for('collections.delete', collection_id=collection.id) }}">
+  {{ csrf_field() }}
+  <p class="collection-summary">Delete <strong>{{ collection.name }}</strong> and its saved links?</p>
+  <div class="actions">
+    <a class="btn btn--secondary" href="{{ url_for('collections.detail', collection_id=collection.id) }}">Cancel</a>
+    <button class="btn btn--danger" type="submit" name="confirm" value="yes">Delete Collection</button>
+  </div>
+</form>
+{% endblock %}

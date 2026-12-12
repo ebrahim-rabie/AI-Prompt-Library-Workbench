@@ -201,6 +201,8 @@ textarea { resize: vertical; }
 .my-prompts__summary { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
 .my-prompts__summary p { color: var(--ink-soft); }
 
+.collection-summary { overflow-wrap: anywhere; }
+
 .readonly-list { margin: 0 0 6px; display: grid; gap: 6px; }
 .readonly-list div { display: flex; gap: 12px; flex-wrap: wrap; }
 .readonly-list dt { color: var(--ink-soft); min-width: 88px; }

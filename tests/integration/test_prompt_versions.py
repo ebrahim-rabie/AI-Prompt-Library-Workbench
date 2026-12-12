@@ -1,4 +1,4 @@
-"""Saving an edit to a published prompt (FR-08, UC-10)."""
+"""Published edits, version history and rollback (FR-08, UC-10)."""
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -119,3 +119,104 @@ def test_failed_version_write_rolls_back_text_variables_and_metadata(client, db,
     assert [version.version_number for version in prompt.versions] == [1]
     assert prompt.latest_version().template_body == "Summarize {{topic}}"
     assert prompt.latest_version().variables[0].label == "Subject"
+
+
+def test_history_lists_versions_and_shows_the_selected_content(client, db, make_user):
+    prompt = _published_prompt(db, make_user("alice"))
+    prompt.latest_version().template_body = "\nSummarize {{topic}}"
+    db.session.commit()
+    sign_in(client, "alice")
+    base = f"/prompts/{prompt.id}"
+    assert client.post(f"{base}/versions/new", data=_edit_form(prompt)).status_code == 302
+    assert f'href="{base}/versions"' in client.get(base).get_data(as_text=True)
+    assert f'href="{base}/versions"' in client.get(f"{base}/versions/new").get_data(as_text=True)
+
+    history = client.get(f"{base}/versions").get_data(as_text=True)
+    assert history.index(">Version 2</a>") < history.index(">Version 1</a>")
+    assert 'id="selected-version">Version 2</h2>' in history
+    assert "Add an audience" in history and "<time datetime=" in history
+    assert "Explain {{topic}} for {{audience}}" in history
+    assert "Confirm Rollback" not in history
+
+    older = client.get(f"{base}/versions/1").get_data(as_text=True)
+    assert 'id="selected-version">Version 1</h2>' in older
+    assert '<pre class="prompt-template">\n\nSummarize {{topic}}</pre>' in older
+    assert "Subject (Text)" in older
+    assert "Required" in older and "Confirm Rollback" in older
+    assert "Explain {{topic}} for {{audience}}" not in older
+    assert client.get(f"{base}/versions/99").status_code == 404
+
+
+def test_confirmed_rollback_copies_the_old_snapshot_as_the_next_version(client, db, make_user):
+    prompt = _published_prompt(db, make_user("alice"))
+    source = prompt.latest_version()
+    source.variables[0].data_type = "LongText"
+    source.variables[0].default_value = "Original topic"
+    db.session.commit()
+    sign_in(client, "alice")
+    base = f"/prompts/{prompt.id}/versions"
+    form = _edit_form(prompt)
+    assert client.post(f"{base}/new", data=form).status_code == 302
+    assert client.post(f"{base}/new", data={**form, "template_body": "Version three {{topic}}"}).status_code == 302
+
+    assert client.get(f"{base}/1/rollback").status_code == 405
+    assert client.post(f"{base}/1/rollback").status_code == 400
+    latest_response = client.post(f"{base}/3/rollback", data={"confirm": "yes"}, follow_redirects=True)
+    assert "Choose an older version" in latest_response.get_data(as_text=True)
+    assert len(prompt.versions) == 3
+
+    response = client.post(f"{base}/1/rollback", data={"confirm": "yes"}, follow_redirects=True)
+    assert response.status_code == 200
+    assert "Version 1 was copied to version 4." in response.get_data(as_text=True)
+    assert [version.version_number for version in prompt.versions] == [1, 2, 3, 4]
+    restored = prompt.latest_version()
+    assert restored.template_body == source.template_body
+    assert restored.change_note == "Rolled back to version 1."
+    original, = source.variables
+    variable, = restored.variables
+    assert variable.id != original.id
+    assert (variable.name, variable.label, variable.data_type, variable.default_value, variable.is_required) == (
+        "topic", "Subject", "LongText", "Original topic", True,
+    )
+    assert prompt.versions[1].template_body == form["template_body"]
+    assert prompt.versions[2].template_body == "Version three {{topic}}"
+    assert prompt.status == PromptStatus.PUBLISHED and prompt.title == "Updated prompt"
+    assert "Summarize {{topic}}" in client.get(f"/prompts/{prompt.id}").get_data(as_text=True)
+
+
+def test_history_and_rollback_require_ownership_and_a_published_prompt(client, db, make_user):
+    prompt = _published_prompt(db, make_user("alice"))
+    url = f"/prompts/{prompt.id}/versions"
+    assert client.get(url).status_code == 401
+    assert client.post(f"{url}/1/rollback", data={"confirm": "yes"}).status_code == 401
+    sign_in(client, make_user("bob").username)
+    assert client.get(url).status_code == 403
+    assert client.get(f"{url}/1").status_code == 403
+    assert client.post(f"{url}/1/rollback", data={"confirm": "yes"}).status_code == 403
+
+    client.post("/logout")
+    sign_in(client, "alice")
+    assert client.post(f"{url}/99/rollback", data={"confirm": "yes"}).status_code == 404
+    prompt.status = PromptStatus.ARCHIVED
+    db.session.commit()
+    assert client.get(url).status_code == 404
+    assert client.post(f"{url}/1/rollback", data={"confirm": "yes"}).status_code == 404
+    assert len(prompt.versions) == 1
+
+
+def test_failed_rollback_leaves_version_history_intact(client, db, make_user, monkeypatch):
+    prompt = _published_prompt(db, make_user("alice"))
+    sign_in(client, "alice")
+    url = f"/prompts/{prompt.id}/versions"
+    assert client.post(f"{url}/new", data=_edit_form(prompt)).status_code == 302
+    previous_ids = [version.id for version in prompt.versions]
+
+    def fail_commit():
+        db.session.flush()
+        raise SQLAlchemyError("simulated rollback save failure")
+
+    monkeypatch.setattr(db.session, "commit", fail_commit)
+    assert client.post(f"{url}/1/rollback", data={"confirm": "yes"}).status_code == 503
+    assert [version.id for version in prompt.versions] == previous_ids
+    assert prompt.latest_version().version_number == 2
+    assert prompt.latest_version().template_body == _edit_form(prompt)["template_body"]

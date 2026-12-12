@@ -3,7 +3,7 @@
 Implemented now: validate_for_publish(), which PromptController calls before
 PromptService.publish() (Design Figure 6), and publish_problems_in_form() for editor
 fields that could not be saved.
-Published edits are saved by create_version(). History and rollback follow in FR-08.
+FR-08 adds new versions, history and rollback for published prompts.
 """
 import re
 
@@ -56,10 +56,7 @@ class VersionService:
             if previous is None:
                 raise ValidationError({"status": "This published prompt has no version to edit."})
 
-            settings = {
-                variable.name: (variable.label, variable.data_type, variable.default_value, variable.is_required)
-                for variable in previous.variables
-            }
+            settings = _variable_settings(previous)
             settings.update(submitted)
             version = PromptVersion(
                 version_number=previous.version_number + 1,
@@ -77,6 +74,40 @@ class VersionService:
             db.session.rollback()
             raise
         return version
+
+    @staticmethod
+    def get_history(prompt):
+        """Return saved versions newest first."""
+        return list(reversed(prompt.versions))
+
+    @staticmethod
+    def get_version(prompt, version_number):
+        """Look up a version number within this prompt's history."""
+        return next((version for version in prompt.versions if version.version_number == version_number), None)
+
+    @staticmethod
+    def rollback_to(prompt, version_number):
+        """Copy an older version into a new latest version of the published prompt."""
+        try:
+            PromptService.lock_published(prompt)
+            source = VersionService.get_version(prompt, version_number)
+            latest = prompt.latest_version()
+            if source is None or source is latest:
+                raise ValidationError({"version": "Choose an older version of this prompt."})
+
+            restored = PromptVersion(
+                version_number=latest.version_number + 1,
+                template_body=source.template_body,
+                change_note=f"Rolled back to version {source.version_number}.",
+            )
+            settings = _variable_settings(source)
+            PromptService.sync_variables(restored, settings.keys(), settings)
+            prompt.versions.append(restored)
+            db.session.commit()
+        except (SQLAlchemyError, ValidationError):
+            db.session.rollback()
+            raise
+        return restored
 
     @staticmethod
     def validate_for_publish(prompt):
@@ -112,6 +143,13 @@ class VersionService:
             body=body,
             names=extract_variable_names(body),
         )
+
+
+def _variable_settings(version):
+    return {
+        variable.name: (variable.label, variable.data_type, variable.default_value, variable.is_required)
+        for variable in version.variables
+    }
 
 
 def _publish_errors(*, title, description, target_model, tag_count, body, names,

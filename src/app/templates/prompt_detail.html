@@ -64,6 +64,7 @@
     {% elif is_owner and prompt.status == 'Published' %}
       <div class="actions">
         <a class="btn btn--secondary" href="{{ url_for('versions.create_version', prompt_id=prompt.id) }}">Edit prompt</a>
+        <a class="btn btn--secondary" href="{{ url_for('versions.history', prompt_id=prompt.id) }}">Version History</a>
       </div>
     {% endif %}
     <section aria-labelledby="reviews-heading">

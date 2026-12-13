@@ -88,3 +88,102 @@ def test_collections_require_sign_in_ownership_and_csrf(client, app, make_user, 
     assert client.post(f"{url}/rename", data={"name": "No token", "confirm": "yes"}).status_code == 400
     assert client.post(f"{url}/delete", data={"confirm": "yes"}).status_code == 400
     assert collection.name == "Research" and owner.collections.count() == 2
+
+
+def test_add_from_details_and_remove_from_one_collection(client, db, make_user):
+    author = make_user("bob")
+    reader = make_user("alice")
+    private_collection = CollectionService.create(author, "Private collection")
+    collection = CollectionService.create(reader, "Research")
+    favorites = reader.collections.filter_by(is_default=True).one()
+    prompt = Prompt(owner=author, status=PromptStatus.PUBLISHED, title="A helpful prompt")
+    db.session.add(prompt)
+    db.session.commit()
+    details_url = f"/prompts/{prompt.id}"
+    add_url = f"/collections{details_url}/add"
+    collection_url = f"/collections/{collection.id}"
+    remove_url = f"{collection_url}{details_url}/remove"
+
+    assert "Add to Collection" not in client.get(details_url).get_data(as_text=True)
+    sign_in(client, "alice")
+    page = client.get(details_url).get_data(as_text=True)
+    assert f'action="{add_url}"' in page
+    assert f'<option value="{favorites.id}">Favorites</option>' in page
+    assert f'<option value="{collection.id}">Research</option>' in page
+    assert private_collection.name not in page
+
+    added = client.post(add_url, data={"collection_id": collection.id}, follow_redirects=True)
+    assert "Prompt added to collection." in added.get_data(as_text=True)
+    page = client.get(collection_url).get_data(as_text=True)
+    assert f'href="{details_url}">A helpful prompt</a>' in page
+    assert f'action="{remove_url}"' in page
+
+    duplicate = client.post(add_url, data={"collection_id": collection.id}, follow_redirects=True)
+    assert "This prompt is already in that collection." in duplicate.get_data(as_text=True)
+    assert collection.prompts.count() == 1
+    assert client.post(add_url, data={"collection_id": favorites.id}).status_code == 302
+
+    removed = client.post(remove_url, follow_redirects=True)
+    assert "Prompt removed from collection." in removed.get_data(as_text=True)
+    assert collection.prompts.count() == 0
+    assert favorites.prompts.one().id == prompt.id
+    assert db.session.get(Prompt, prompt.id).status == PromptStatus.PUBLISHED
+    repeated = client.post(remove_url, follow_redirects=True)
+    assert "This prompt is no longer in that collection." in repeated.get_data(as_text=True)
+
+
+def test_archive_keeps_the_link_and_restore_shows_the_saved_prompt_again(client, app, db, make_user):
+    author = make_user("bob")
+    reader = make_user("alice")
+    favorites = reader.collections.filter_by(is_default=True).one()
+    prompt = Prompt(owner=author, status=PromptStatus.PUBLISHED, title="A helpful prompt")
+    db.session.add(prompt)
+    db.session.commit()
+    details_url = f"/prompts/{prompt.id}"
+    favorites_url = f"/collections/{favorites.id}"
+    sign_in(client, "alice")
+    assert client.post(f"/collections{details_url}/add", data={"collection_id": favorites.id}).status_code == 302
+
+    owner_client = app.test_client()
+    sign_in(owner_client, "bob")
+    assert owner_client.post(f"{details_url}/archive").status_code == 302
+    page = client.get(favorites_url).get_data(as_text=True)
+    assert "Prompt no longer available" in page
+    assert "A helpful prompt" not in page and f'href="{details_url}"' not in page
+    assert favorites.prompts.one().id == prompt.id
+
+    assert owner_client.post(f"{details_url}/restore").status_code == 302
+    page = client.get(favorites_url).get_data(as_text=True)
+    assert f'href="{details_url}">A helpful prompt</a>' in page
+
+    assert owner_client.post(f"{details_url}/archive").status_code == 302
+    assert client.post(f"{favorites_url}{details_url}/remove").status_code == 302
+    assert favorites.prompts.count() == 0 and prompt.status == PromptStatus.ARCHIVED
+
+
+def test_membership_routes_enforce_sign_in_ownership_publication_and_csrf(client, app, db, make_user, monkeypatch):
+    reader = make_user("alice")
+    author = make_user("bob")
+    favorites = reader.collections.filter_by(is_default=True).one()
+    other_favorites = author.collections.filter_by(is_default=True).one()
+    published = Prompt(owner=author, status=PromptStatus.PUBLISHED, title="Public prompt")
+    draft = Prompt(owner=reader, status=PromptStatus.DRAFT, title="Private draft")
+    db.session.add_all([published, draft])
+    db.session.commit()
+    add_url = f"/collections/prompts/{published.id}/add"
+    draft_url = f"/collections/prompts/{draft.id}/add"
+    remove_url = f"/collections/{favorites.id}/prompts/{published.id}/remove"
+    assert client.post(add_url, data={"collection_id": favorites.id}).status_code == 401
+    assert client.post(remove_url).status_code == 401
+    sign_in(client, "alice")
+    assert client.get(add_url).status_code == 405 and client.get(remove_url).status_code == 405
+    assert client.post(add_url, data={"collection_id": "99999999999999"}).status_code == 400
+    assert client.post(add_url, data={"collection_id": other_favorites.id}).status_code == 403
+    assert client.post(f"/collections/{other_favorites.id}/prompts/{published.id}/remove").status_code == 403
+    assert client.post(draft_url, data={"collection_id": favorites.id}).status_code == 404
+    assert "Add to Collection" not in client.get(f"/prompts/{draft.id}").get_data(as_text=True)
+
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", True)
+    assert client.post(add_url, data={"collection_id": favorites.id}).status_code == 400
+    assert client.post(remove_url).status_code == 400
+    assert favorites.prompts.count() == 0 and other_favorites.prompts.count() == 0

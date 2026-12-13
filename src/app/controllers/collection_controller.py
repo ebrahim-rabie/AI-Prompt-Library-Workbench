@@ -4,12 +4,15 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..middleware.auth import AuthMiddleware
+from ..models.enums import PromptStatus
 from ..services.collection_service import (
     MAX_COLLECTION_DESCRIPTION_LENGTH,
     MAX_COLLECTION_NAME_LENGTH,
     CollectionService,
 )
 from ..services.errors import ValidationError
+from ..services.prompt_service import PromptService
+from . import PROMPT_URL
 
 collection_bp = Blueprint("collections", __name__, url_prefix="/collections")
 MAX_COLLECTION_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
@@ -36,10 +39,11 @@ def _render_index(values=None, errors=None, status=200):
 
 
 def _render_detail(collection, name, errors=None, status=200):
+    saved_prompts = CollectionService.list_saved_prompts(collection)
     return render_template(
         "collections/detail.html",
         collection=collection,
-        prompt_count=collection.prompts.count(),
+        saved_prompts=saved_prompts,
         name=name,
         errors=errors or {},
         max_name_length=MAX_COLLECTION_NAME_LENGTH,
@@ -115,3 +119,40 @@ def delete(collection_id):
     else:
         flash("Collection deleted.", "success")
     return redirect(url_for("collections.index"))
+
+
+@collection_bp.post(f"{PROMPT_URL}/add")
+@AuthMiddleware.require_login
+def add_prompt(prompt_id):
+    collection_id = request.form.get("collection_id", type=int)
+    if collection_id is None or not 1 <= collection_id <= MAX_COLLECTION_ID:
+        abort(400)
+    collection = _owned_collection(collection_id)
+    prompt = PromptService.get_prompt(prompt_id)
+    if prompt is None or prompt.status != PromptStatus.PUBLISHED:
+        abort(404)
+
+    try:
+        CollectionService.add_prompt(collection, prompt)
+    except ValidationError as exc:
+        flash(exc.errors.get("prompt") or exc.errors["status"], "error")
+    except SQLAlchemyError:
+        abort(503)
+    else:
+        flash("Prompt added to collection.", "success")
+    return redirect(url_for("search.view_details", prompt_id=prompt_id))
+
+
+@collection_bp.post(f"{COLLECTION_URL}{PROMPT_URL}/remove")
+@AuthMiddleware.require_login
+def remove_prompt(collection_id, prompt_id):
+    collection = _owned_collection(collection_id)
+    try:
+        CollectionService.remove_prompt(collection, prompt_id)
+    except ValidationError as exc:
+        flash(exc.errors["prompt"], "error")
+    except SQLAlchemyError:
+        abort(503)
+    else:
+        flash("Prompt removed from collection.", "success")
+    return redirect(url_for("collections.detail", collection_id=collection_id))

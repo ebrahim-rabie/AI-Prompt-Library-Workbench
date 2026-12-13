@@ -7,7 +7,26 @@
 <section class="panel collection-summary" aria-labelledby="collection-name">
   <h1 id="collection-name">{{ collection.name }}</h1>
   {% if collection.description %}<p>{{ collection.description }}</p>{% endif %}
+  {% set prompt_count = saved_prompts|length %}
   <p>{{ prompt_count }} saved {{ 'prompt' if prompt_count == 1 else 'prompts' }}</p>
+  {% if saved_prompts %}
+    <ul>
+      {% for prompt in saved_prompts %}
+        <li>
+          {% if prompt.status == 'Published' %}
+            <a href="{{ url_for('search.view_details', prompt_id=prompt.id) }}">{{ prompt.title }}</a>
+          {% else %}
+            <span>Prompt no longer available</span>
+          {% endif %}
+          <form class="inline-form" method="post"
+                action="{{ url_for('collections.remove_prompt', collection_id=collection.id, prompt_id=prompt.id) }}">
+            {{ csrf_field() }}
+            <button class="btn btn--ghost" type="submit">Remove</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
 
   {% if not collection.is_default %}
     <details{% if errors.name %} open{% endif %}>

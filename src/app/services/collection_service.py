@@ -5,8 +5,9 @@ Registration still creates Favorites through ensure_favorites().
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..extensions import db
-from ..models import FAVORITES_NAME, Collection, User
+from ..models import FAVORITES_NAME, Collection, Prompt, User, collection_prompts
 from .errors import ValidationError
+from .prompt_service import PromptService
 
 MAX_COLLECTIONS = 20
 MAX_COLLECTION_NAME_LENGTH = 50
@@ -64,6 +65,39 @@ class CollectionService:
     def delete(collection):
         # The collection foreign key cascades to saved links only.
         _write_collection(collection, db.delete(Collection))
+
+    @staticmethod
+    def list_saved_prompts(collection):
+        return collection.prompts.order_by(collection_prompts.c.added_at.desc(), Prompt.id.desc()).all()
+
+    @staticmethod
+    def add_prompt(collection, prompt):
+        try:
+            # Keep the prompt published and serialize duplicate adds until commit.
+            PromptService.lock_published(prompt)
+            if collection.prompts.filter(Prompt.id == prompt.id).first() is not None:
+                raise ValidationError({"prompt": "This prompt is already in that collection."})
+            collection.prompts.append(prompt)
+            db.session.commit()
+        except (SQLAlchemyError, ValidationError):
+            db.session.rollback()
+            raise
+
+    @staticmethod
+    def remove_prompt(collection, prompt_id):
+        try:
+            result = db.session.execute(
+                db.delete(collection_prompts).where(
+                    collection_prompts.c.collection_id == collection.id,
+                    collection_prompts.c.prompt_id == prompt_id,
+                )
+            )
+            if result.rowcount != 1:
+                raise ValidationError({"prompt": "This prompt is no longer in that collection."})
+            db.session.commit()
+        except (SQLAlchemyError, ValidationError):
+            db.session.rollback()
+            raise
 
 
 def _validate_fields(name, description=""):

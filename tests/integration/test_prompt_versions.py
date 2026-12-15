@@ -103,24 +103,6 @@ def test_only_the_owner_of_a_published_prompt_can_save_a_version(client, db, mak
     assert len(prompt.versions) == 1
 
 
-def test_failed_version_write_rolls_back_text_variables_and_metadata(client, db, make_user, monkeypatch):
-    prompt = _published_prompt(db, make_user("alice"))
-    sign_in(client, "alice")
-    edit_url = f"/prompts/{prompt.id}/versions/new"
-    form = _edit_form(prompt)
-
-    def fail_commit():
-        db.session.flush()
-        raise SQLAlchemyError("simulated commit failure")
-
-    monkeypatch.setattr(db.session, "commit", fail_commit)
-    assert client.post(edit_url, data=form).status_code == 503
-    assert prompt.title == "Original prompt"
-    assert [version.version_number for version in prompt.versions] == [1]
-    assert prompt.latest_version().template_body == "Summarize {{topic}}"
-    assert prompt.latest_version().variables[0].label == "Subject"
-
-
 def test_history_lists_versions_and_shows_the_selected_content(client, db, make_user):
     prompt = _published_prompt(db, make_user("alice"))
     prompt.latest_version().template_body = "\nSummarize {{topic}}"

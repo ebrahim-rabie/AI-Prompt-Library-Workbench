@@ -199,5 +199,133 @@
         exportButton.disabled = false;
       }
     });
+
+    // FR-22: Saved Workbench presets (only mounted when signed in).
+    const presetsUrl = root.dataset.presetsUrl;
+    const presetSelect = root.querySelector("[data-preset-select]");
+    const presetLoadButton = root.querySelector("[data-preset-load]");
+    const presetDeleteButton = root.querySelector("[data-preset-delete]");
+    const presetNameInput = root.querySelector("[data-preset-name]");
+    const presetSaveButton = root.querySelector("[data-preset-save]");
+    const presetStatus = root.querySelector("[data-preset-status]");
+    let savedPresets = [];
+
+    if (presetsUrl && presetSelect && presetLoadButton && presetDeleteButton && presetNameInput && presetSaveButton) {
+      const renderPresetOptions = (selectedId = "") => {
+        presetSelect.textContent = "";
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = savedPresets.length ? "Select a saved preset…" : "No saved presets yet";
+        presetSelect.append(placeholder);
+        savedPresets.forEach((preset) => {
+          const option = document.createElement("option");
+          option.value = String(preset.id);
+          option.textContent = preset.name;
+          if (String(preset.id) === String(selectedId)) option.selected = true;
+          presetSelect.append(option);
+        });
+        const hasSelection = Boolean(presetSelect.value);
+        presetLoadButton.disabled = !hasSelection;
+        presetDeleteButton.disabled = !hasSelection;
+      };
+
+      const fetchPresets = async () => {
+        try {
+          const response = await fetch(presetsUrl, {
+            headers: { "Accept": "application/json" },
+            credentials: "same-origin",
+          });
+          if (!response.ok) return;
+          const body = await response.json();
+          savedPresets = Array.isArray(body.presets) ? body.presets : [];
+          renderPresetOptions();
+        } catch {
+          // Non-blocking: core preview/export still works without presets.
+        }
+      };
+
+      presetSelect.addEventListener("change", () => {
+        const hasSelection = Boolean(presetSelect.value);
+        presetLoadButton.disabled = !hasSelection;
+        presetDeleteButton.disabled = !hasSelection;
+      });
+
+      presetLoadButton.addEventListener("click", () => {
+        const selected = savedPresets.find((item) => String(item.id) === presetSelect.value);
+        if (!selected) return;
+        form.querySelectorAll("[data-variable-name]").forEach((control) => {
+          const varName = control.dataset.variableName;
+          if (Object.prototype.hasOwnProperty.call(selected.values || {}, varName)) {
+            control.value = selected.values[varName];
+          }
+        });
+        clearFieldErrors();
+        invalidatePreview();
+        presetStatus.textContent = `Loaded preset "${selected.name}". Generate a preview to inspect the result.`;
+      });
+
+      presetSaveButton.addEventListener("click", async () => {
+        const name = presetNameInput.value.trim();
+        if (!name) {
+          presetStatus.textContent = "Enter a preset name before saving.";
+          presetNameInput.focus();
+          return;
+        }
+        presetSaveButton.disabled = true;
+        presetStatus.textContent = "Saving preset…";
+        try {
+          const response = await fetch(presetsUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "application/json",
+              "X-CSRFToken": form.elements.csrf_token.value,
+            },
+            body: JSON.stringify({ name, values: getValues() }),
+            credentials: "same-origin",
+          });
+          const body = await response.json();
+          if (!response.ok) {
+            const firstError = body.errors ? Object.values(body.errors)[0] : body.error;
+            throw new Error(firstError || "Could not save the preset.");
+          }
+          savedPresets = [body.preset, ...savedPresets];
+          presetNameInput.value = "";
+          renderPresetOptions(body.preset.id);
+          presetStatus.textContent = `Saved preset "${body.preset.name}".`;
+        } catch (error) {
+          presetStatus.textContent = error.message || "Could not save the preset.";
+        } finally {
+          presetSaveButton.disabled = false;
+        }
+      });
+
+      presetDeleteButton.addEventListener("click", async () => {
+        const presetId = presetSelect.value;
+        if (!presetId) return;
+        presetDeleteButton.disabled = true;
+        presetStatus.textContent = "Deleting preset…";
+        try {
+          const response = await fetch(`${presetsUrl}/${encodeURIComponent(presetId)}`, {
+            method: "DELETE",
+            headers: {
+              "Accept": "application/json",
+              "X-CSRFToken": form.elements.csrf_token.value,
+            },
+            credentials: "same-origin",
+          });
+          if (!response.ok) throw new Error("Could not delete the preset.");
+          savedPresets = savedPresets.filter((item) => String(item.id) !== presetId);
+          renderPresetOptions();
+          presetStatus.textContent = "Preset deleted.";
+        } catch (error) {
+          presetStatus.textContent = error.message || "Could not delete the preset.";
+        } finally {
+          presetDeleteButton.disabled = !presetSelect.value;
+        }
+      });
+
+      fetchPresets();
+    }
   });
 })();

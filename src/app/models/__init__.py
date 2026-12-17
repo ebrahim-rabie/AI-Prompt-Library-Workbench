@@ -8,6 +8,7 @@ from .moderation import ModerationAction, Report
 from .prompt import Prompt, PromptVariable, PromptVersion
 from .tag import Tag, prompt_tags
 from .user import User
+from .workbench_preset import WorkbenchPreset
 
 __all__ = [
     "User",
@@ -23,4 +24,5 @@ __all__ = [
     "Review",
     "Report",
     "ModerationAction",
+    "WorkbenchPreset",
 ]

@@ -36,6 +36,7 @@ def test_all_tables_exist(db):
     assert names == {
         "users", "prompts", "prompt_versions", "prompt_variables", "tags", "prompt_tags",
         "collections", "collection_prompts", "ratings", "reviews", "reports", "moderation_actions",
+        "workbench_presets",
     }
 
 

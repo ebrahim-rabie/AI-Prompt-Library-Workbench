@@ -28,6 +28,7 @@
 
       <nav class="topbar__nav" aria-label="Main">
         <a href="{{ url_for('search.search') }}">Home</a>
+        <a href="{{ url_for('discovery.discover') }}">Discover</a>
         <a href="{{ url_for('pages.faq') }}">FAQ</a>
         {% if current_user %}
           <a href="{{ url_for('prompts.list_my_prompts') }}">My Prompts</a>

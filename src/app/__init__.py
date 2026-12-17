@@ -80,6 +80,8 @@ def _register_blueprints(app):
     from .controllers.profile_controller import profile_bp
     from .controllers.report_controller import report_bp
     from .controllers.workbench_controller import workbench_bp
+    from .controllers.workbench_preset_controller import workbench_preset_bp
+    from .controllers.discovery_controller import discovery_bp
     from .controllers.prompt_controller import prompt_bp
     from .controllers.version_controller import version_bp
     from .controllers.fork_controller import fork_bp
@@ -87,10 +89,12 @@ def _register_blueprints(app):
     from .controllers.moderation_controller import moderation_bp
 
     app.register_blueprint(search_bp)
+    app.register_blueprint(discovery_bp)
     app.register_blueprint(page_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(profile_bp)
     app.register_blueprint(workbench_bp)
+    app.register_blueprint(workbench_preset_bp)
     app.register_blueprint(prompt_bp)
     app.register_blueprint(feedback_bp)
     app.register_blueprint(report_bp)

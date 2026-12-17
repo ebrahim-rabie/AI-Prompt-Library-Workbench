@@ -422,6 +422,46 @@ textarea { resize: vertical; }
   .workbench__status { flex-basis: 100%; }
 }
 
+/* ---------- administration (FR-19, FR-20; Design Figure 15) ---------- */
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.admin-tabs [aria-current="page"] { border-color: var(--accent); background: var(--accent-tint); }
+.admin-section + .admin-section { margin-top: 24px; }
+
+.tag-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.tag-form__submit { padding-top: 30px; }
+
+.admin-table { width: 100%; border-collapse: collapse; }
+.admin-table th, .admin-table td { text-align: left; vertical-align: top; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+.admin-table th { color: var(--ink-soft); font-weight: 500; font-size: 0.875rem; }
+.admin-table td { overflow-wrap: anywhere; }
+.admin-table .field__hint { margin-top: 8px; }
+
+.rename-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+.rename-form .field { flex: 1 1 12rem; margin: 0; }
+
+.report-list { margin: 0; padding: 0; list-style: none; }
+.report + .report { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
+.report__header h3 { font-size: 1.05rem; margin: 0 0 4px; overflow-wrap: anywhere; }
+.report__meta { color: var(--ink-soft); font-size: 0.875rem; margin: 0 0 12px; }
+.report__quote { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--line); overflow-wrap: anywhere; }
+.report__form { margin-top: 16px; }
+.report__actions { border: 0; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.report__actions legend { font-weight: 500; padding: 0; margin-bottom: 6px; }
+.report__actions .field__error { flex-basis: 100%; }
+.report__choice { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.report__choice input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* Narrow screens: each row becomes a stacked card, so nothing scrolls sideways (NFR-05). */
+@media (max-width: 760px) {
+  .tag-form { grid-template-columns: 1fr; gap: 0; }
+  .tag-form__submit { padding-top: 0; }
+  .admin-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; }
+  .admin-table tr { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .admin-table td { border: 0; padding: 4px 0; }
+  .admin-table td::before { content: attr(data-label); display: block; color: var(--ink-soft); font-size: 0.875rem; }
+}
+
 /* ---------- error pages ---------- */
 .error-page__code { color: var(--ink-soft); font-family: var(--font-mono); margin-bottom: 4px; }
 

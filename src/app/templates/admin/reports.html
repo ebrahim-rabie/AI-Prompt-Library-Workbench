@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "partials/_forms.html" import csrf_field %}
+{% block title %}Reports queue{% endblock %}
+
+{% block content %}
+<h1>Administration</h1>
+{% set active = "reports" %}
+{% include "admin/_tabs.html" %}
+
+<section class="panel" aria-labelledby="queue-heading">
+  <h2 id="queue-heading">Pending reports ({{ reports|length }}), oldest first</h2>
+  {% if reports %}
+  <ol class="report-list">
+    {% for report in reports %}
+    {% set has_form_errors = form_report_id == report.id %}
+    {% set chosen = form_values.get("action") if has_form_errors else "" %}
+    <li class="report">
+      <div class="report__header">
+        {% if report.target_prompt %}
+          <h3>Prompt: <a href="{{ url_for('search.view_details', prompt_id=report.target_prompt.id) }}">{{ report.target_prompt.title }}</a></h3>
+          <p class="report__meta">By {{ report.target_prompt.owner.username }}</p>
+        {% else %}
+          <h3>Review on <a href="{{ url_for('search.view_details', prompt_id=report.target_review.prompt_id) }}">{{ report.target_review.prompt.title }}</a></h3>
+          <blockquote class="report__quote">{{ report.target_review.comment }}</blockquote>
+          <p class="report__meta">By {{ report.target_review.user.username }}</p>
+        {% endif %}
+      </div>
+      <dl class="readonly-list">
+        <div><dt>Reason</dt><dd>{{ report.reason }}</dd></div>
+        {% if report.details %}<div><dt>Details</dt><dd>{{ report.details }}</dd></div>{% endif %}
+        <div><dt>Reporter</dt><dd>{{ report.reporter.username }}</dd></div>
+        <div><dt>Reported</dt><dd>{{ report.created_at.strftime("%d/%m/%Y %H:%M") }} UTC</dd></div>
+      </dl>
+
+      <form class="report__form" method="post" action="{{ url_for('moderation.resolve', report_id=report.id) }}" novalidate>
+        {{ csrf_field() }}
+        <fieldset class="report__actions{% if has_form_errors and form_errors.get('action') %} field--invalid{% endif %}">
+          <legend>Action</legend>
+          {% for value, label in action_labels.items() %}
+          <label class="report__choice">
+            <input type="radio" name="action" value="{{ value }}" required
+                   {%- if chosen == value %} checked{% endif %}> {{ label }}
+          </label>
+          {% endfor %}
+          {% if has_form_errors and form_errors.get("action") %}
+            <p class="field__error" role="alert">{{ form_errors.action }}</p>
+          {% endif %}
+        </fieldset>
+        {% set note_error = form_errors.get("note") if has_form_errors else None %}
+        <div class="field{% if note_error %} field--invalid{% endif %}">
+          <label for="note-{{ report.id }}">Note</label>
+          <input id="note-{{ report.id }}" name="note" type="text" maxlength="{{ note_max }}"
+                 value="{{ form_values.get('note', '') if has_form_errors else '' }}"
+                 aria-describedby="note-{{ report.id }}-hint{% if note_error %} note-{{ report.id }}-error{% endif %}"
+                 {%- if note_error %} aria-invalid="true"{% endif %}>
+          <p class="field__hint" id="note-{{ report.id }}-hint">Required for Suspend user. Other pending reports about the same item are resolved too.</p>
+          {% if note_error %}<p class="field__error" id="note-{{ report.id }}-error">{{ note_error }}</p>{% endif %}
+        </div>
+        <button class="btn btn--primary" type="submit">Resolve report</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="lead">No pending reports. New reports from users appear here, oldest first.</p>
+  {% endif %}
+</section>
+{% endblock %}

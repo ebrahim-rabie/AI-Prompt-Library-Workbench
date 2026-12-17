@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "partials/_forms.html" import csrf_field, field %}
+{% block title %}Tag management{% endblock %}
+
+{% block content %}
+<h1>Administration</h1>
+{% set active = "tags" %}
+{% include "admin/_tabs.html" %}
+
+<section class="panel admin-section" aria-labelledby="add-tag-heading">
+  <h2 id="add-tag-heading">Add a tag</h2>
+  <form class="tag-form" method="post" action="{{ url_for('tags.add_tag') }}" novalidate>
+    {{ csrf_field() }}
+    {{ field("name", "Name", value=add_values.name, error=add_errors.get("name"), required=True,
+             maxlength=name_max, hint="2 to 30 characters. Names are unique without regard to letter case.") }}
+    <div class="field{% if add_errors.get('category') %} field--invalid{% endif %}">
+      <label for="field-category">Category</label>
+      <select id="field-category" name="category"
+              {%- if add_errors.get("category") %} aria-invalid="true" aria-describedby="field-category-error"{% endif %}>
+        {% for category in categories %}
+          <option value="{{ category }}" {%- if category == add_values.category %} selected{% endif %}>{{ category }}</option>
+        {% endfor %}
+      </select>
+      {% if add_errors.get("category") %}<p class="field__error" id="field-category-error">{{ add_errors.category }}</p>{% endif %}
+    </div>
+    <div class="tag-form__submit">
+      <button class="btn btn--primary" type="submit">Add tag</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel admin-section" aria-labelledby="tag-list-heading">
+  <h2 id="tag-list-heading">Tags ({{ tags|length }})</h2>
+  {% if tags %}
+  <table class="admin-table">
+    <thead>
+      <tr><th scope="col">Name</th><th scope="col">Category</th><th scope="col">Usage</th><th scope="col">Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for tag in tags %}
+      {% set count = usage.get(tag.id, 0) %}
+      {% set editing = rename_id == tag.id %}
+      <tr>
+        <td data-label="Name">{{ tag.name }}</td>
+        <td data-label="Category">{{ tag.category }}</td>
+        <td data-label="Usage" data-usage="{{ count }}">{{ count }} {{ "prompt" if count == 1 else "prompts" }}</td>
+        <td data-label="Actions">
+          <form class="rename-form" method="post" action="{{ url_for('tags.rename_tag', tag_id=tag.id) }}" novalidate>
+            {{ csrf_field() }}
+            <div class="field{% if editing and rename_error %} field--invalid{% endif %}">
+              <label class="visually-hidden" for="rename-{{ tag.id }}">New name for {{ tag.name }}</label>
+              <input id="rename-{{ tag.id }}" name="name" type="text" maxlength="{{ name_max }}"
+                     value="{{ rename_value if editing else tag.name }}"
+                     {%- if editing and rename_error %} aria-invalid="true" aria-describedby="rename-{{ tag.id }}-error"{% endif %}>
+              {% if editing and rename_error %}<p class="field__error" id="rename-{{ tag.id }}-error">{{ rename_error }}</p>{% endif %}
+            </div>
+            <button class="btn btn--secondary" type="submit">Rename</button>
+          </form>
+          {% if count %}
+            <p class="field__hint">In use, so it can only be renamed.</p>
+          {% else %}
+            <a class="btn btn--ghost" href="{{ url_for('tags.delete_tag', tag_id=tag.id) }}">Delete</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="lead">No tags yet. Add the first one above; it appears at once in the prompt editor.</p>
+  {% endif %}
+</section>
+{% endblock %}

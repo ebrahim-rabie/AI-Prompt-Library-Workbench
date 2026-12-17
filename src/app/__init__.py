@@ -73,6 +73,7 @@ def create_app(config_name=None):
 
 def _register_blueprints(app):
     from .controllers.auth_controller import auth_bp
+    from .controllers.feedback_controller import feedback_bp
     from .controllers.page_controller import page_bp
     from .controllers.search_controller import search_bp
     from .controllers.profile_controller import profile_bp
@@ -85,7 +86,8 @@ def _register_blueprints(app):
     app.register_blueprint(profile_bp)
     app.register_blueprint(workbench_bp)
     app.register_blueprint(prompt_bp)
-    # Phase 5 adds the Blueprints for versions, collections, reviews and admin here.
+    app.register_blueprint(feedback_bp)
+    # Phase 5 adds the Blueprints for versions, collections, reports and admin here.
 
 
 def _check_production_settings(app):

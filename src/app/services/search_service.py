@@ -79,7 +79,7 @@ class SearchService:
 
         reviews = (
             Review.query.filter_by(prompt_id=prompt.id, status=ReviewStatus.VISIBLE)
-            .order_by(Review.created_at.desc())
+            .order_by(Review.created_at.desc(), Review.id.desc())
             .all()
         )
         return {

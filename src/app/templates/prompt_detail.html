@@ -62,19 +62,10 @@
         </form>
       </div>
     {% endif %}
-    <section aria-labelledby="reviews-heading">
-      <h2 id="reviews-heading">Reviews</h2>
-      {% if reviews %}
-        {% for review in reviews %}
-          <article class="review">
-            <p>{{ review.comment }}</p>
-            <p class="field__hint">{{ review.user.display_name }} · {{ review.created_at.strftime('%b %d, %Y') }}</p>
-          </article>
-        {% endfor %}
-      {% else %}
-        <p>No reviews yet.</p>
-      {% endif %}
-    </section>
+    {% if prompt.status == 'Published' %}
+      {% include "partials/_rating.html" %}
+    {% endif %}
+    {% include "partials/_reviews.html" %}
   </article>
 {% endif %}
 {% endblock %}

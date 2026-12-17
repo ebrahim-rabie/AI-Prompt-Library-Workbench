@@ -65,6 +65,17 @@ def validate_password_confirmation(password, confirmation):
     return None
 
 
+TAG_NAME_MIN = 2
+TAG_NAME_MAX = 30
+
+
+def validate_tag_name(name):
+    """FR-20: a tag name has 2 to 30 characters (uniqueness is checked by TagService)."""
+    if not name or not TAG_NAME_MIN <= len(name) <= TAG_NAME_MAX:
+        return f"Use {TAG_NAME_MIN} to {TAG_NAME_MAX} characters."
+    return None
+
+
 def extract_variable_names(template_body):
     """Return distinct placeholder names in the order they first appear."""
     return list(dict.fromkeys(PLACEHOLDER_RE.findall(template_body)))

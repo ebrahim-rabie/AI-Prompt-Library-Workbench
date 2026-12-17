@@ -52,6 +52,45 @@
                   <button type="submit" class="btn btn--ghost btn--sm">Delete</button>
                 </form>
               </div>
+            {% elif prompt.status == 'Published' and current_user %}
+              <div class="review__actions">
+                {% if review.id in reported_review_ids and report_review_id != review.id %}
+                  <span class="field__hint report-badge">Reported</span>
+                {% else %}
+                  <details class="report-disclosure report-disclosure--inline"{% if report_review_id == review.id %} open{% endif %}>
+                    <summary class="btn btn--ghost btn--sm">Report review</summary>
+                    <form class="report-form" method="post" action="{{ url_for('reports.report_review', review_id=review.id) }}" novalidate>
+                      {{ csrf_field() }}
+                      {% if report_review_id == review.id and report_review_errors.get('report') %}
+                        <p class="field__error" role="alert">{{ report_review_errors.get('report') }}</p>
+                      {% endif %}
+                      <div class="field{% if report_review_id == review.id and report_review_errors.get('reason') %} field--invalid{% endif %}">
+                        <label for="report-review-{{ review.id }}-reason">Reason</label>
+                        <select id="report-review-{{ review.id }}-reason" name="reason"
+                                {% if report_review_id == review.id and report_review_errors.get('reason') %}aria-invalid="true" aria-describedby="report-review-{{ review.id }}-reason-error"{% endif %}>
+                          <option value="">Choose a reason</option>
+                          {% for option in report_reasons %}
+                            <option value="{{ option }}"{% if report_review_id == review.id and report_review_values.get('reason') == option %} selected{% endif %}>{{ option }}</option>
+                          {% endfor %}
+                        </select>
+                        {% if report_review_id == review.id and report_review_errors.get('reason') %}
+                          <p class="field__error" id="report-review-{{ review.id }}-reason-error">{{ report_review_errors.get('reason') }}</p>
+                        {% endif %}
+                      </div>
+                      <div class="field{% if report_review_id == review.id and report_review_errors.get('details') %} field--invalid{% endif %}">
+                        <label for="report-review-{{ review.id }}-details">Details (optional)</label>
+                        <textarea id="report-review-{{ review.id }}-details" name="details" rows="2" maxlength="300"
+                                  {% if report_review_id == review.id and report_review_errors.get('details') %}aria-invalid="true" aria-describedby="report-review-{{ review.id }}-details-error"{% endif %}>{{ report_review_values.get('details', '') if report_review_id == review.id else '' }}</textarea>
+                        <p class="field__hint">Up to 300 characters.</p>
+                        {% if report_review_id == review.id and report_review_errors.get('details') %}
+                          <p class="field__error" id="report-review-{{ review.id }}-details-error">{{ report_review_errors.get('details') }}</p>
+                        {% endif %}
+                      </div>
+                      <button type="submit" class="btn btn--danger btn--sm">Submit report</button>
+                    </form>
+                  </details>
+                {% endif %}
+              </div>
             {% endif %}
           </div>
 

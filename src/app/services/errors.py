@@ -27,3 +27,11 @@ class ForbiddenActionError(Exception):
     def __init__(self, message="You are not allowed to perform this action."):
         super().__init__(message)
         self.message = message
+
+
+class AlreadyReportedError(ValidationError):
+    """Item was already reported by this user."""
+
+    def __init__(self, message="You have already reported this item."):
+        super().__init__({"report": message})
+        self.message = message

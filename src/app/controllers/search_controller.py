@@ -1,9 +1,10 @@
 """SearchController (Design Figure 3) - search and prompt details (FR-09, FR-11; Design Figure 7)."""
 from flask import Blueprint, g, render_template, request
 
-from ..models.enums import PromptStatus
+from ..models.enums import PromptStatus, ReportReason
 from ..services.errors import PromptNotAvailable
 from ..services.feedback_service import FeedbackService
+from ..services.report_service import ReportService
 from ..services.search_service import SearchService
 from ..services.workbench_service import WorkbenchService
 from . import PROMPT_URL
@@ -20,6 +21,12 @@ def render_prompt_details(
     editing_review_id=None,
     edit_review_value=None,
     edit_review_error=None,
+    report_prompt_open=False,
+    report_prompt_values=None,
+    report_prompt_errors=None,
+    report_review_id=None,
+    report_review_values=None,
+    report_review_errors=None,
     status=200,
 ):
     viewer = g.get("user")
@@ -34,10 +41,13 @@ def render_prompt_details(
     version = details["version"]
     workbench_inputs = None
     user_feedback = {"rating": None, "review": None}
+    reported_targets = {"prompt": False, "reviews": set()}
     if prompt.status == PromptStatus.PUBLISHED:
         if version is not None:
             workbench_inputs = WorkbenchService.build_inputs(version)
         user_feedback = FeedbackService.get_user_feedback(prompt.id, viewer)
+        review_ids = [review.id for review in details["reviews"]]
+        reported_targets = ReportService.get_user_reported_targets(viewer, prompt.id, review_ids)
 
     return render_template(
         "prompt_detail.html",
@@ -51,6 +61,15 @@ def render_prompt_details(
         editing_review_id=editing_review_id,
         edit_review_value=edit_review_value,
         edit_review_error=edit_review_error,
+        report_reasons=ReportReason.ALL,
+        report_prompt_open=report_prompt_open,
+        report_prompt_values=report_prompt_values or {},
+        report_prompt_errors=report_prompt_errors or {},
+        report_review_id=report_review_id,
+        report_review_values=report_review_values or {},
+        report_review_errors=report_review_errors or {},
+        reported_prompt=reported_targets["prompt"],
+        reported_review_ids=reported_targets["reviews"],
         **details,
     ), status
 

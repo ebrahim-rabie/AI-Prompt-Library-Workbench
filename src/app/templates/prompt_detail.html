@@ -63,6 +63,7 @@
       </div>
     {% endif %}
     {% if prompt.status == 'Published' %}
+      {% include "partials/_prompt_report.html" %}
       {% include "partials/_rating.html" %}
     {% endif %}
     {% include "partials/_reviews.html" %}

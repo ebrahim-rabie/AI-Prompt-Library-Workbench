@@ -73,6 +73,8 @@ class SearchService:
         prompt = db.session.get(Prompt, prompt_id)
         if prompt is None:
             return None
+        if prompt.owner is not None and prompt.owner.is_suspended:
+            raise PromptNotAvailable()
         is_owner = viewer is not None and viewer.id == prompt.owner_id
         if prompt.status != PromptStatus.PUBLISHED and not is_owner:
             raise PromptNotAvailable()

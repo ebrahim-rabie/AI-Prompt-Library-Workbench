@@ -19,7 +19,7 @@ from app.models import Prompt, PromptVariable, PromptVersion, Report, Review, Ta
 from app.models.enums import PromptStatus, ReportReason, Role, TagCategory
 from tests.conftest import sign_in
 
-PUBLIC, MEMBER, OWNER, ADMIN = "public", "member", "owner", "admin"
+PUBLIC, MEMBER, OWNER, NOT_OWNER, ADMIN = "public", "member", "owner", "not_owner", "admin"
 
 # Every URL pattern -> who may use it. Placeholders are written without converters.
 ACCESS = {
@@ -43,6 +43,7 @@ ACCESS = {
     "/prompts/<prompt_id>/publish": OWNER,
     "/prompts/<prompt_id>/archive": OWNER,
     "/prompts/<prompt_id>/restore": OWNER,
+    "/prompts/<prompt_id>/fork": NOT_OWNER,
     "/admin/reports": ADMIN,
     "/admin/reports/<report_id>/resolve": ADMIN,
     "/admin/tags": ADMIN,
@@ -101,10 +102,18 @@ def test_every_route_has_an_access_rule(app):
     assert ACCESS.keys() - patterns == set(), "these routes no longer exist; remove them from ACCESS"
 
 
-@pytest.mark.parametrize("access", [MEMBER, OWNER, ADMIN])
+@pytest.mark.parametrize("access", [MEMBER, OWNER, NOT_OWNER, ADMIN])
 def test_signed_out_visitor_gets_401_on_every_protected_action(app, client, world, access):
     for method, url in _calls(app, access, world["ids"]):
         assert client.open(url, method=method).status_code == 401, f"{method} {url}"
+
+
+def test_owner_gets_403_on_every_not_owner_action(app, client, world):
+    """Authors cannot fork, rate, review or report their own prompts."""
+    sign_in(client, "alice")
+    published_ids = {**world["ids"], "prompt_id": world["published"].id}
+    for method, url in _calls(app, NOT_OWNER, published_ids):
+        assert client.open(url, method=method).status_code == 403, f"{method} {url}"
 
 
 def test_member_gets_403_on_every_administrator_action(app, client, world):

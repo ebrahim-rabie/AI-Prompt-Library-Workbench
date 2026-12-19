@@ -1,9 +1,9 @@
 """VersionController - published edits, version history and rollback (FR-08, UC-10)."""
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from sqlalchemy.exc import SQLAlchemyError
 
 from ...middleware.auth import AuthMiddleware
+from ...repositories.transaction import PersistenceError
 from ...models.enums import PromptStatus
 from ...services.errors import ValidationError
 from ...services.version_service import VersionService
@@ -35,7 +35,7 @@ def create_version(prompt_id):
     except ValidationError as exc:
         status = 409 if "status" in exc.errors else 400
         return _render_editor(values=values, errors=exc.errors, status=status, version_prompt=prompt)
-    except SQLAlchemyError:
+    except PersistenceError:
         abort(503)
 
     flash(f"Version {version.version_number} saved.", "success")
@@ -74,7 +74,7 @@ def rollback(prompt_id, version_number):
         flash(message, "error")
         if "status" in exc.errors:
             return redirect(url_for("search.view_details", prompt_id=prompt_id))
-    except SQLAlchemyError:
+    except PersistenceError:
         abort(503)
     else:
         flash(f"Version {version_number} was copied to version {restored.version_number}.", "success")

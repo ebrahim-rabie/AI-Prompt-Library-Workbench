@@ -7,12 +7,11 @@ FR-08 adds new versions, history and rollback for published prompts.
 """
 import re
 
-from sqlalchemy.exc import SQLAlchemyError
-
-from ..extensions import db
 from ..models import PromptVersion
 from ..models.enums import TargetModel
 from ..models.validators import PLACEHOLDER_RE, extract_variable_names
+from ..repositories.prompt_version_repository import PromptVersionRepository
+from ..repositories.transaction import transaction
 from .errors import ValidationError
 from .prompt_service import MAX_VARIABLES, PromptService, resolve_tags, validate_variable_settings
 
@@ -50,7 +49,7 @@ class VersionService:
         if errors:
             raise ValidationError(errors)
 
-        try:
+        with transaction():
             PromptService.lock_published(prompt)
             previous = prompt.latest_version()
             if previous is None:
@@ -64,31 +63,27 @@ class VersionService:
                 change_note=change_note or None,
             )
             PromptService.sync_variables(version, names, settings)
-            prompt.versions.append(version)
+            PromptVersionRepository.append(prompt, version)
             prompt.title = title
             prompt.description = description
             prompt.target_model = target_model
             prompt.tags = tags
-            db.session.commit()
-        except (SQLAlchemyError, ValidationError):
-            db.session.rollback()
-            raise
         return version
 
     @staticmethod
     def get_history(prompt):
         """Return saved versions newest first."""
-        return list(reversed(prompt.versions))
+        return PromptVersionRepository.history(prompt)
 
     @staticmethod
     def get_version(prompt, version_number):
         """Look up a version number within this prompt's history."""
-        return next((version for version in prompt.versions if version.version_number == version_number), None)
+        return PromptVersionRepository.by_number(prompt, version_number)
 
     @staticmethod
     def rollback_to(prompt, version_number):
         """Copy an older version into a new latest version of the published prompt."""
-        try:
+        with transaction():
             PromptService.lock_published(prompt)
             source = VersionService.get_version(prompt, version_number)
             latest = prompt.latest_version()
@@ -102,11 +97,7 @@ class VersionService:
             )
             settings = _variable_settings(source)
             PromptService.sync_variables(restored, settings.keys(), settings)
-            prompt.versions.append(restored)
-            db.session.commit()
-        except (SQLAlchemyError, ValidationError):
-            db.session.rollback()
-            raise
+            PromptVersionRepository.append(prompt, restored)
         return restored
 
     @staticmethod

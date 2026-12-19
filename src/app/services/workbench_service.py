@@ -7,11 +7,9 @@ Nothing is sent to an AI model and nothing is saved: the database is only read.
 import re
 from collections import namedtuple
 
-from ..extensions import db
-from ..models import Prompt
-from ..models.enums import PromptStatus
 from ..patterns.adapters import DEFAULT_FILENAME_SANITIZER
 from ..patterns.strategies import DEFAULT_EXPORT_REGISTRY
+from ..repositories.prompt_repository import PromptRepository
 
 PLACEHOLDER_RE = re.compile(r"\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}")
 NUMBER_RE = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)\Z")
@@ -34,9 +32,7 @@ class WorkbenchService:
     @staticmethod
     def published_version(prompt_id):
         """The latest version of a published prompt, or None when there is none to test."""
-        prompt = db.session.scalars(
-            db.select(Prompt).where(Prompt.id == prompt_id, Prompt.status == PromptStatus.PUBLISHED)
-        ).one_or_none()
+        prompt = PromptRepository.published(prompt_id)
         return prompt.latest_version() if prompt else None
 
     @staticmethod

@@ -1,11 +1,10 @@
 """WorkbenchPresetService - save, load, and delete named Workbench input presets (Bonus FR-22)."""
 
-from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-
-from ..extensions import db
-from ..models import Prompt, WorkbenchPreset
+from ..models import WorkbenchPreset
 from ..models.enums import AccountStatus, PromptStatus
+from ..repositories.prompt_repository import PromptRepository
+from ..repositories.transaction import ConstraintViolation, transaction
+from ..repositories.workbench_preset_repository import WorkbenchPresetRepository
 from .errors import PromptNotAvailable, ValidationError
 
 MAX_PRESETS_PER_PROMPT = 10
@@ -20,7 +19,7 @@ class PresetOwnershipError(Exception):
 class WorkbenchPresetService:
     @staticmethod
     def _published_version(prompt_id):
-        prompt = db.session.get(Prompt, prompt_id)
+        prompt = PromptRepository.get(prompt_id)
         if prompt is None or prompt.status != PromptStatus.PUBLISHED:
             raise PromptNotAvailable()
         if prompt.owner is None or prompt.owner.status != AccountStatus.ACTIVE:
@@ -34,11 +33,7 @@ class WorkbenchPresetService:
     def list_presets(user, prompt_id):
         """Return all presets saved by ``user`` for a published prompt, newest first."""
         WorkbenchPresetService._published_version(prompt_id)
-        return db.session.scalars(
-            db.select(WorkbenchPreset)
-            .where(WorkbenchPreset.user_id == user.id, WorkbenchPreset.prompt_id == prompt_id)
-            .order_by(WorkbenchPreset.updated_at.desc(), WorkbenchPreset.id.desc())
-        ).all()
+        return WorkbenchPresetRepository.for_prompt(user.id, prompt_id)
 
     @staticmethod
     def save_preset(user, prompt_id, name, values):
@@ -67,22 +62,10 @@ class WorkbenchPresetService:
                 clean_values[var_name] = raw
 
         if not errors:
-            duplicate = db.session.scalar(
-                db.select(WorkbenchPreset.id).where(
-                    WorkbenchPreset.user_id == user.id,
-                    WorkbenchPreset.prompt_id == prompt_id,
-                    func.lower(WorkbenchPreset.name) == clean_name.lower(),
-                )
-            )
-            if duplicate is not None:
+            if WorkbenchPresetRepository.name_taken(user.id, prompt_id, clean_name):
                 errors["name"] = "You already have a preset with this name for this prompt."
 
-            count = db.session.scalar(
-                db.select(func.count(WorkbenchPreset.id)).where(
-                    WorkbenchPreset.user_id == user.id,
-                    WorkbenchPreset.prompt_id == prompt_id,
-                )
-            )
+            count = WorkbenchPresetRepository.count(user.id, prompt_id)
             if count >= MAX_PRESETS_PER_PROMPT:
                 errors["name"] = f"You can save at most {MAX_PRESETS_PER_PROMPT} presets per prompt."
 
@@ -92,28 +75,20 @@ class WorkbenchPresetService:
         preset = WorkbenchPreset(user_id=user.id, prompt_id=prompt_id, name=clean_name)
         preset.values = clean_values
         try:
-            db.session.add(preset)
-            db.session.commit()
-        except IntegrityError:
-            db.session.rollback()
+            with transaction():
+                WorkbenchPresetRepository.add(preset)
+        except ConstraintViolation:
             raise ValidationError({"name": "You already have a preset with this name for this prompt."}) from None
-        except SQLAlchemyError:
-            db.session.rollback()
-            raise
         return preset
 
     @staticmethod
     def delete_preset(user, prompt_id, preset_id):
         """Delete a preset owned by ``user``. Returns None if missing, raises PresetOwnershipError if not owner."""
-        preset = db.session.get(WorkbenchPreset, preset_id)
+        preset = WorkbenchPresetRepository.get(preset_id)
         if preset is None or preset.prompt_id != prompt_id:
             return None
         if preset.user_id != user.id:
             raise PresetOwnershipError("You can only delete your own presets.")
-        try:
-            db.session.delete(preset)
-            db.session.commit()
-        except SQLAlchemyError:
-            db.session.rollback()
-            raise
+        with transaction():
+            WorkbenchPresetRepository.delete(preset)
         return True

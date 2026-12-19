@@ -2,17 +2,11 @@
 
 from contextlib import contextmanager
 
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+# Expose the same error types for reads and writes, including failures before a commit.
+from sqlalchemy.exc import IntegrityError as ConstraintViolation
+from sqlalchemy.exc import SQLAlchemyError as PersistenceError
 
 from ..extensions import db
-
-
-class PersistenceError(Exception):
-    """The database could not complete an operation."""
-
-
-class ConstraintViolation(PersistenceError):
-    """A write violated a database constraint."""
 
 
 def rollback():
@@ -25,12 +19,6 @@ def transaction():
     try:
         yield
         db.session.commit()
-    except IntegrityError as exc:
-        rollback()
-        raise ConstraintViolation() from exc
-    except SQLAlchemyError as exc:
-        rollback()
-        raise PersistenceError() from exc
     except Exception:
         rollback()
         raise

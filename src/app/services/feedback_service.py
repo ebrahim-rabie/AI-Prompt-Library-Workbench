@@ -11,6 +11,7 @@ from ..repositories.review_repository import ReviewRepository
 from ..repositories.transaction import ConstraintViolation, PersistenceError, is_lock_error, transaction
 from ..utils import utcnow
 from .errors import ForbiddenActionError, PromptNotAvailable, ValidationError
+from .notification_service import NotificationService
 
 RATING_MIN = 1
 RATING_MAX = 5
@@ -99,6 +100,8 @@ class FeedbackService:
                         rating = Rating(user_id=user_id, prompt_id=prompt.id, value=value)
                         RatingRepository.add(rating)
                         created = True
+                        # Only a first rating notifies; changing it later does not repeat the notice.
+                        NotificationService.on_rating(prompt, user, value)
                     else:
                         rating.value = value
                         rating.updated_at = utcnow()
@@ -135,6 +138,7 @@ class FeedbackService:
         try:
             with transaction():
                 ReviewRepository.add(review)
+                NotificationService.on_review(prompt, user)
         except ConstraintViolation as exc:
             raise ValidationError({"comment": DUPLICATE_REVIEW_ERROR}) from exc
         return review

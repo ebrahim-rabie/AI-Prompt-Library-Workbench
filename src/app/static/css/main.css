@@ -99,6 +99,16 @@ a:hover { color: var(--accent-hover); }
 
 .inline-form { display: inline; margin: 0; }
 
+/* A signed-in nav (about 750px) leaves the search box too narrow on one row below ~1240px,
+   so members get the two-row header earlier than visitors do. */
+@media (max-width: 1240px) {
+  .topbar__inner--member {
+    grid-template-columns: auto 1fr;
+    grid-template-areas: "brand nav" "search search";
+  }
+  .topbar__inner--member .topbar__nav { justify-content: flex-end; }
+}
+
 @media (max-width: 860px) {
   .topbar__inner {
     grid-template-columns: auto 1fr;
@@ -704,4 +714,50 @@ textarea { resize: vertical; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+}
+
+/* ---------- notifications (FR-25) ---------- */
+.nav-badge {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.notifications-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 20px;
+}
+.notifications-header .lead { margin-bottom: 0; }
+
+.notification-list { list-style: none; margin: 0 0 24px; padding: 0; border-top: 1px solid var(--line); }
+.notification {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  border-left: 4px solid transparent;
+}
+.notification--unread { background: var(--accent-tint); border-left-color: var(--accent); }
+.notification--unread .notification__message { font-weight: 600; }
+.notification__message { margin: 0; overflow-wrap: anywhere; max-width: 70ch; }
+.notification__time { grid-column: 1; margin: 0; color: var(--ink-soft); font-size: 0.875rem; }
+.notification__actions { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+
+@media (max-width: 560px) {
+  .notification { grid-template-columns: 1fr; }
+  .notification__actions { grid-column: 1; grid-row: auto; }
 }

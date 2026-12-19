@@ -74,6 +74,16 @@ class ActionType:
     ALL = (DISMISS, HIDE, SUSPEND)
 
 
+class NotificationKind:
+    """What happened (FR-25)."""
+    FORK = "Fork"
+    RATING = "Rating"
+    REVIEW = "Review"
+    FOLLOW = "Follow"
+    REPORT_RESOLVED = "ReportResolved"
+    ALL = (FORK, RATING, REVIEW, FOLLOW, REPORT_RESOLVED)
+
+
 def check_in(column, values):
     """SQL text for a CHECK constraint: column IN ('a', 'b', ...)."""
     quoted = ", ".join("'" + value.replace("'", "''") + "'" for value in values)

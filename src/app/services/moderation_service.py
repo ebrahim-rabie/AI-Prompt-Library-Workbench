@@ -10,6 +10,7 @@ from ..repositories.prompt_repository import PromptRepository
 from ..repositories.report_repository import ReportRepository
 from ..repositories.transaction import transaction
 from .errors import ValidationError
+from .notification_service import NotificationService
 
 NOTE_MAX = 500
 ACTION_ERROR = "Choose Dismiss, Hide content or Suspend user."
@@ -62,9 +63,11 @@ class ModerationService:
                 ModerationService.hide_target(report)
             elif action_type == ActionType.SUSPEND:
                 ModerationService.suspend_user(ModerationService._target_user(report))
-            for pending in ReportRepository.pending_for_target(report):
+            resolved = ReportRepository.pending_for_target(report)
+            for pending in resolved:
                 pending.status = ReportStatus.RESOLVED
                 pending.moderation_action = action
+            NotificationService.on_reports_resolved(resolved, action_type)
         return action
 
     @staticmethod

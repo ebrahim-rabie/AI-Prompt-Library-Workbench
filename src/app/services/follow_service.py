@@ -6,6 +6,7 @@ from ..repositories.prompt_repository import PromptRepository
 from ..repositories.transaction import ConstraintViolation, transaction
 from ..repositories.user_repository import UserRepository
 from .errors import AuthorNotAvailable, ForbiddenActionError
+from .notification_service import NotificationService
 from .search_service import SearchService
 
 
@@ -69,6 +70,7 @@ class FollowService:
         try:
             with transaction():
                 FollowRepository.add(link)
+                NotificationService.on_follow(author, follower)
         except ConstraintViolation:
             return author, False
         return author, True

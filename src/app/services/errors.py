@@ -27,6 +27,10 @@ class AuthorNotAvailable(Exception):
     """The author does not exist or their account is suspended."""
 
 
+class NotificationNotFound(Exception):
+    """No notification has this id (FR-25)."""
+
+
 class ForbiddenActionError(Exception):
     """Action is forbidden for this user."""
 

@@ -15,8 +15,10 @@ import re
 import pytest
 from markupsafe import escape
 
-from app.models import Collection, Prompt, PromptVariable, PromptVersion, Report, Review, Tag, User, WorkbenchPreset
-from app.models.enums import PromptStatus, ReportReason, Role, TagCategory
+from app.models import (
+    Collection, Notification, Prompt, PromptVariable, PromptVersion, Report, Review, Tag, User, WorkbenchPreset,
+)
+from app.models.enums import NotificationKind, PromptStatus, ReportReason, Role, TagCategory
 from tests.conftest import sign_in
 
 PUBLIC, MEMBER, OWNER, NOT_OWNER, ADMIN = "public", "member", "owner", "not_owner", "admin"
@@ -62,6 +64,9 @@ ACCESS = {
     "/reviews/<review_id>/edit": OWNER,
     "/reviews/<review_id>/delete": OWNER,
     "/reviews/<review_id>/report": NOT_OWNER,
+    "/notifications": MEMBER,
+    "/notifications/read-all": MEMBER,
+    "/notifications/<notification_id>/read": OWNER,
     "/collections": MEMBER,
     "/collections/<collection_id>": OWNER,
     "/collections/<collection_id>/rename": OWNER,
@@ -113,14 +118,16 @@ def world(db, make_user):
     review = Review(user_id=alice.id, prompt_id=published.id, comment="Helpful prompt.")
     report = Report(reporter_id=bob.id, target_prompt_id=published.id, reason=ReportReason.SPAM)
     preset = WorkbenchPreset(user_id=alice.id, prompt_id=draft.id, name="Saved", values_json='{"topic":"x"}')
-    db.session.add_all([review, report, preset])
+    notification = Notification(recipient_id=alice.id, actor_id=bob.id, kind=NotificationKind.FOLLOW,
+                                message="Bob started following you.")
+    db.session.add_all([review, report, preset, notification])
     db.session.commit()
     return {"alice": alice, "bob": bob, "draft": draft, "published": published,
             "ids": {"prompt_id": draft.id, "tag_id": tag.id, "report_id": report.id,
                     "review_id": review.id, "collection_id": collection.id,
                     "author_id": alice.id, "username": alice.username,
                     "version_number": published.versions[0].version_number,
-                    "preset_id": preset.id,
+                    "preset_id": preset.id, "notification_id": notification.id,
                     "export_format": "txt", "filename": "css/main.css"}}
 
 

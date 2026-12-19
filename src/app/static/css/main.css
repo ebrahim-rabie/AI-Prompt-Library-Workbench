@@ -139,15 +139,6 @@ a:hover { color: var(--accent-hover); }
 }
 .page--narrow { max-width: 520px; }
 
-.footer {
-  border-top: 1px solid var(--line);
-  color: var(--ink-soft);
-  font-size: 0.875rem;
-  text-align: center;
-  padding: 16px var(--gutter);
-}
-.footer p { margin: 0; }
-
 .panel {
   min-width: 0;
   max-width: 100%;

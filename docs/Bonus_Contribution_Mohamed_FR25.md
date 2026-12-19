@@ -83,4 +83,6 @@
 10. Visitors see no Notifications link and get 401.
 11. Unfollow + follow three times and delete + re-post a review add one notice each while unread; after **Mark all as read**, a new follow notifies again.
 
+`tests/unit/test_notification_service.py` (7 tests) checks `NotificationService` on its own, without HTTP: the `on_*` methods never commit (a rollback removes the row), nobody is told about their own action, messages keep the names and title of the moment, a repeat is skipped only while the same notice is unread, each reporter is told once without naming the administrator, `mark_read` refuses another user's notice, and counts and pages belong to one user.
+
 `tests/integration/test_nfr02_security.py` also lists the three new routes, so its checks cover them: 401 when signed out, 403 for another user or an administrator.

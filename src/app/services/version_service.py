@@ -3,23 +3,112 @@
 Implemented now: validate_for_publish(), which PromptController calls before
 PromptService.publish() (Design Figure 6), and publish_problems_in_form() for editor
 fields that could not be saved.
-Still to add for FR-08: create_version(), get_history(), rollback_to().
+FR-08 adds new versions, history and rollback for published prompts.
 """
 import re
 
+from sqlalchemy.exc import SQLAlchemyError
+
+from ..extensions import db
+from ..models import PromptVersion
 from ..models.enums import TargetModel
 from ..models.validators import PLACEHOLDER_RE, extract_variable_names
 from .errors import ValidationError
-from .prompt_service import MAX_VARIABLES
+from .prompt_service import MAX_VARIABLES, PromptService, resolve_tags, validate_variable_settings
 
 # Every {{...}}, valid or not; a name longer than MAX_NAME_LENGTH is reported as invalid.
 ANY_PLACEHOLDER_RE = re.compile(r"\{\{([^{}]*)\}\}")
 VARIABLE_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 MAX_TAGS = 5
 MAX_NAME_LENGTH = 50
+MAX_CHANGE_NOTE_LENGTH = 255
 
 
 class VersionService:
+    @staticmethod
+    def create_version(
+        prompt, *, title, description="", target_model="", template_body="", tag_ids=(),
+        variables=None, change_note="",
+    ):
+        """Validate a published edit, then append its own text and variables."""
+        title = (title or "").strip()
+        description = (description or "").strip()
+        template_body = template_body or ""
+        change_note = (change_note or "").strip()
+        names = extract_variable_names(template_body)
+        errors = _publish_errors(
+            title=title, description=description, target_model=target_model,
+            tag_count=len(tag_ids), body=template_body, names=names, require_working_copy=False,
+        )
+        if 1 <= len(tag_ids) <= MAX_TAGS:
+            tags = resolve_tags(tag_ids)
+            if tags is None:
+                errors["tag_ids"] = "Select tags from the available list."
+        if len(change_note) > MAX_CHANGE_NOTE_LENGTH:
+            errors["change_note"] = f"Keep the change note to {MAX_CHANGE_NOTE_LENGTH} characters or fewer."
+        submitted = validate_variable_settings(names[:MAX_VARIABLES], variables or {}, errors)
+        if errors:
+            raise ValidationError(errors)
+
+        try:
+            PromptService.lock_published(prompt)
+            previous = prompt.latest_version()
+            if previous is None:
+                raise ValidationError({"status": "This published prompt has no version to edit."})
+
+            settings = _variable_settings(previous)
+            settings.update(submitted)
+            version = PromptVersion(
+                version_number=previous.version_number + 1,
+                template_body=template_body,
+                change_note=change_note or None,
+            )
+            PromptService.sync_variables(version, names, settings)
+            prompt.versions.append(version)
+            prompt.title = title
+            prompt.description = description
+            prompt.target_model = target_model
+            prompt.tags = tags
+            db.session.commit()
+        except (SQLAlchemyError, ValidationError):
+            db.session.rollback()
+            raise
+        return version
+
+    @staticmethod
+    def get_history(prompt):
+        """Return saved versions newest first."""
+        return list(reversed(prompt.versions))
+
+    @staticmethod
+    def get_version(prompt, version_number):
+        """Look up a version number within this prompt's history."""
+        return next((version for version in prompt.versions if version.version_number == version_number), None)
+
+    @staticmethod
+    def rollback_to(prompt, version_number):
+        """Copy an older version into a new latest version of the published prompt."""
+        try:
+            PromptService.lock_published(prompt)
+            source = VersionService.get_version(prompt, version_number)
+            latest = prompt.latest_version()
+            if source is None or source is latest:
+                raise ValidationError({"version": "Choose an older version of this prompt."})
+
+            restored = PromptVersion(
+                version_number=latest.version_number + 1,
+                template_body=source.template_body,
+                change_note=f"Rolled back to version {source.version_number}.",
+            )
+            settings = _variable_settings(source)
+            PromptService.sync_variables(restored, settings.keys(), settings)
+            prompt.versions.append(restored)
+            db.session.commit()
+        except (SQLAlchemyError, ValidationError):
+            db.session.rollback()
+            raise
+        return restored
+
     @staticmethod
     def validate_for_publish(prompt):
         """Run every UC-09 check on the saved draft and report all problems together.
@@ -56,7 +145,15 @@ class VersionService:
         )
 
 
-def _publish_errors(*, title, description, target_model, tag_count, version_number, body, names):
+def _variable_settings(version):
+    return {
+        variable.name: (variable.label, variable.data_type, variable.default_value, variable.is_required)
+        for variable in version.variables
+    }
+
+
+def _publish_errors(*, title, description, target_model, tag_count, body, names,
+                    version_number=None, require_working_copy=True):
     errors = {}
     raw_title = title or ""
     raw_description = description or ""
@@ -77,7 +174,7 @@ def _publish_errors(*, title, description, target_model, tag_count, version_numb
     elif tag_count > MAX_TAGS:
         _add(errors, "tag_ids", f"Select no more than {MAX_TAGS} tags.")
 
-    if version_number != 1:
+    if require_working_copy and version_number != 1:
         _add(errors, "template_body", "This draft has no working version 1 to publish.")
     if not body.strip():
         _add(errors, "template_body", "Enter a non-empty template.")

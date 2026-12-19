@@ -31,7 +31,10 @@
         <a href="{{ url_for('pages.faq') }}">FAQ</a>
         {% if current_user %}
           <a href="{{ url_for('prompts.list_my_prompts') }}">My Prompts</a>
-          {# Phase 5: links for Collections and Admin go here. #}
+          <a href="{{ url_for('collections.index') }}">Collections</a>
+          {% if current_user.is_admin %}
+            <a href="{{ url_for('moderation.list_queue') }}">Admin</a>
+          {% endif %}
           {% block nav_user_links %}{% endblock %}
           <a href="{{ url_for('profile.view_profile') }}">Profile</a>
           <form class="inline-form" method="post" action="{{ url_for('auth.logout') }}">

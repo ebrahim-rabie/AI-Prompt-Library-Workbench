@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "partials/_forms.html" import csrf_field, field %}
+{% block title %}{{ collection.name }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('collections.index') }}">Back to Collections</a></p>
+<section class="panel collection-summary" aria-labelledby="collection-name">
+  <h1 id="collection-name">{{ collection.name }}</h1>
+  {% if collection.description %}<p>{{ collection.description }}</p>{% endif %}
+  {% set prompt_count = saved_prompts|length %}
+  <p>{{ prompt_count }} saved {{ 'prompt' if prompt_count == 1 else 'prompts' }}</p>
+  {% if saved_prompts %}
+    <ul>
+      {% for prompt in saved_prompts %}
+        <li>
+          {% if prompt.status == 'Published' %}
+            <a href="{{ url_for('search.view_details', prompt_id=prompt.id) }}">{{ prompt.title }}</a>
+          {% else %}
+            <span>Prompt no longer available</span>
+          {% endif %}
+          <form class="inline-form" method="post"
+                action="{{ url_for('collections.remove_prompt', collection_id=collection.id, prompt_id=prompt.id) }}">
+            {{ csrf_field() }}
+            <button class="btn btn--ghost" type="submit">Remove</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if not collection.is_default %}
+    <details{% if errors.name %} open{% endif %}>
+      <summary>Rename collection</summary>
+      <form method="post" action="{{ url_for('collections.rename', collection_id=collection.id) }}" novalidate>
+        {{ csrf_field() }}
+        {{ field("name", "Name", name, errors.name, required=True, maxlength=max_name_length) }}
+        <button class="btn btn--primary" type="submit" name="confirm" value="yes">Confirm Rename</button>
+      </form>
+    </details>
+    <div class="actions">
+      <a class="btn btn--ghost" href="{{ url_for('collections.delete', collection_id=collection.id) }}">Delete Collection</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

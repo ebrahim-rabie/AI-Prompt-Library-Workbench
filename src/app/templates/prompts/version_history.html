@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "partials/_forms.html" import csrf_field %}
+{% block title %}Version History{% endblock %}
+
+{% block content %}
+<h1>Version History</h1>
+<p class="lead">{{ prompt.title }}</p>
+<p><a href="{{ url_for('search.view_details', prompt_id=prompt.id) }}">Back to prompt</a></p>
+
+{% if selected %}
+  <div class="split">
+    <nav class="panel" aria-labelledby="saved-versions">
+      <h2 id="saved-versions">Saved versions</h2>
+      <ul>
+        {% for version in versions %}
+          <li>
+            <a href="{{ url_for('versions.history', prompt_id=prompt.id, version_number=version.version_number) }}"
+               {% if version.id == selected.id %}aria-current="page"{% endif %}>Version {{ version.version_number }}</a>
+            {% if version.id == latest.id %}<strong>Latest</strong>{% endif %}
+            <p class="field__hint">
+              <time datetime="{{ version.created_at.isoformat() }}Z">{{ version.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</time>
+            </p>
+            {% if version.change_note %}<p>{{ version.change_note }}</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </nav>
+
+    <section class="panel" aria-labelledby="selected-version">
+      <h2 id="selected-version">Version {{ selected.version_number }}</h2>
+      <h3>Template</h3>
+      <pre class="prompt-template">
+{{ selected.template_body }}</pre>
+      <h3>Variables</h3>
+      {% if selected.variables %}
+        <dl class="readonly-list">
+          {% for variable in selected.variables %}
+            <div>
+              <dt><code>{{ '{{' }}{{ variable.name }}{{ '}}' }}</code></dt>
+              <dd>
+                {{ variable.label }} ({{ 'Long Text' if variable.data_type == 'LongText' else variable.data_type }})
+                {% if variable.is_required %}<strong>Required</strong>{% endif %}
+                {% if variable.default_value is not none %}<span>Default: {{ variable.default_value }}</span>{% endif %}
+              </dd>
+            </div>
+          {% endfor %}
+        </dl>
+      {% else %}
+        <p>This version has no variables.</p>
+      {% endif %}
+
+      {% if selected.id != latest.id %}
+        <details class="panel__footer">
+          <summary>Roll back to version {{ selected.version_number }}</summary>
+          <form method="post"
+                action="{{ url_for('versions.rollback', prompt_id=prompt.id, version_number=selected.version_number) }}">
+            {{ csrf_field() }}
+            <p>This copies version {{ selected.version_number }} into a new latest version.</p>
+            <button type="submit" name="confirm" value="yes" class="btn btn--primary">Confirm Rollback</button>
+          </form>
+        </details>
+      {% endif %}
+    </section>
+  </div>
+{% else %}
+  <p class="panel">This prompt has no saved versions.</p>
+{% endif %}
+{% endblock %}

@@ -50,6 +50,12 @@ class PromptService:
         db.session.rollback()
 
     @staticmethod
+    def lock_published(prompt):
+        """Verify the persisted status and serialize version writes for this prompt."""
+        _write_status(prompt, PromptStatus.PUBLISHED, PromptStatus.PUBLISHED)
+        db.session.expire(prompt)
+
+    @staticmethod
     def list_my_prompts(owner, status):
         """The owner's prompts with one status, newest first (My Prompts tabs)."""
         return db.session.scalars(
@@ -172,14 +178,14 @@ def _save_draft(prompt, title, description, target_model, template_body, tag_ids
     if len(tag_ids) > 5:
         errors["tag_ids"] = "Select up to 5 tags."
     else:
-        tags = _find_tags(tag_ids)
+        tags = resolve_tags(tag_ids)
         if tags is None:
             errors["tag_ids"] = "Select tags from the available list."
 
     variable_names = extract_variable_names(template_body)
     if len(variable_names) > MAX_VARIABLES:
         errors["variables"] = f"Use at most {MAX_VARIABLES} distinct variables."
-    settings = _validate_variable_settings(variable_names[:MAX_VARIABLES], variables or {}, errors)
+    settings = validate_variable_settings(variable_names[:MAX_VARIABLES], variables or {}, errors)
     if errors:
         raise ValidationError(errors)
 
@@ -208,7 +214,7 @@ def _save_draft(prompt, title, description, target_model, template_body, tag_ids
     return prompt
 
 
-def _validate_variable_settings(names, submitted, errors):
+def validate_variable_settings(names, submitted, errors):
     settings = {}
     for name in names:
         if name not in submitted:
@@ -230,7 +236,7 @@ def _validate_variable_settings(names, submitted, errors):
     return settings
 
 
-def _find_tags(tag_ids):
+def resolve_tags(tag_ids):
     """Resolve submitted IDs, returning None when an ID is invalid or missing."""
     try:
         ids = {int(str(tag_id)) for tag_id in tag_ids}

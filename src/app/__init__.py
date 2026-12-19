@@ -80,6 +80,9 @@ def _register_blueprints(app):
     from .controllers.workbench_controller import workbench_bp
     from .controllers.prompt_controller import prompt_bp
     from .controllers.version_controller import version_bp
+    from .controllers.fork_controller import fork_bp
+    from .controllers.tag_controller import tag_bp
+    from .controllers.moderation_controller import moderation_bp
 
     app.register_blueprint(search_bp)
     app.register_blueprint(page_bp)
@@ -89,7 +92,9 @@ def _register_blueprints(app):
     app.register_blueprint(prompt_bp)
     app.register_blueprint(version_bp)
     app.register_blueprint(collection_bp)
-    # Phase 5 adds the Blueprints for reviews and admin here.
+    app.register_blueprint(fork_bp)
+    app.register_blueprint(tag_bp)
+    app.register_blueprint(moderation_bp)
 
 
 def _check_production_settings(app):

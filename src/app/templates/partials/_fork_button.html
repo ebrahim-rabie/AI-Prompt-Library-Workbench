@@ -1,0 +1,9 @@
+{# Isolated FR-14 Fork button partial (hidden for guests, owners, and unpublished prompts). #}
+{% if current_user and not is_owner and prompt.status == 'Published' and version %}
+  <div class="actions">
+    <form class="inline-form" method="post" action="{{ url_for('forks.fork_prompt', prompt_id=prompt.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn--secondary" type="submit">Fork prompt</button>
+    </form>
+  </div>
+{% endif %}

@@ -68,6 +68,7 @@
         <button class="btn btn--secondary" type="submit">Add to Collection</button>
       </form>
     {% endif %}
+    {% include "partials/_fork_button.html" %}
     {% if is_owner and prompt.status == 'Draft' %}
       <div class="actions">
         <a class="btn btn--secondary" href="{{ url_for('prompts.save_draft', prompt_id=prompt.id) }}">Edit draft</a>

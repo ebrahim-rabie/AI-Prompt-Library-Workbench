@@ -298,6 +298,37 @@ textarea { resize: vertical; }
 }
 .search-summary { color: var(--ink-soft); margin-bottom: 16px; }
 .search-summary p { margin: 0; }
+.filter-panel { margin-bottom: 20px; padding: clamp(16px, 2.5vw, 24px); }
+.filter-panel__controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 14px 16px;
+  margin-bottom: 16px;
+}
+.filter-panel__field { min-width: 0; }
+.filter-panel__field label { display: block; font-weight: 500; font-size: 0.9rem; margin-bottom: 6px; }
+.filter-panel__tags { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+.filter-panel__tags legend { font-weight: 500; font-size: 0.9rem; padding: 0; margin-bottom: 8px; }
+.filter-panel__tag-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.filter-tag input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex-shrink: 0; }
+.filter-tag span { overflow-wrap: anywhere; }
+.filter-tag:has(input:checked) { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-hover); }
+.filter-panel__actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+@media (max-width: 520px) {
+  .filter-panel__actions > .btn { width: 100%; }
+}
 .prompt-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -422,6 +453,46 @@ textarea { resize: vertical; }
   .workbench__actions > .btn, .export-control { width: 100%; }
   .export-control select { flex: 1; }
   .workbench__status { flex-basis: 100%; }
+}
+
+/* ---------- administration (FR-19, FR-20; Design Figure 15) ---------- */
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.admin-tabs [aria-current="page"] { border-color: var(--accent); background: var(--accent-tint); }
+.admin-section + .admin-section { margin-top: 24px; }
+
+.tag-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.tag-form__submit { padding-top: 30px; }
+
+.admin-table { width: 100%; border-collapse: collapse; }
+.admin-table th, .admin-table td { text-align: left; vertical-align: top; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+.admin-table th { color: var(--ink-soft); font-weight: 500; font-size: 0.875rem; }
+.admin-table td { overflow-wrap: anywhere; }
+.admin-table .field__hint { margin-top: 8px; }
+
+.rename-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+.rename-form .field { flex: 1 1 12rem; margin: 0; }
+
+.report-list { margin: 0; padding: 0; list-style: none; }
+.report + .report { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
+.report__header h3 { font-size: 1.05rem; margin: 0 0 4px; overflow-wrap: anywhere; }
+.report__meta { color: var(--ink-soft); font-size: 0.875rem; margin: 0 0 12px; }
+.report__quote { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--line); overflow-wrap: anywhere; }
+.report__form { margin-top: 16px; }
+.report__actions { border: 0; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.report__actions legend { font-weight: 500; padding: 0; margin-bottom: 6px; }
+.report__actions .field__error { flex-basis: 100%; }
+.report__choice { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.report__choice input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* Narrow screens: each row becomes a stacked card, so nothing scrolls sideways (NFR-05). */
+@media (max-width: 760px) {
+  .tag-form { grid-template-columns: 1fr; gap: 0; }
+  .tag-form__submit { padding-top: 0; }
+  .admin-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; }
+  .admin-table tr { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .admin-table td { border: 0; padding: 4px 0; }
+  .admin-table td::before { content: attr(data-label); display: block; color: var(--ink-soft); font-size: 0.875rem; }
 }
 
 /* ---------- error pages ---------- */

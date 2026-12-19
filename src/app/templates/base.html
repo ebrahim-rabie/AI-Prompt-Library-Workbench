@@ -32,7 +32,9 @@
         {% if current_user %}
           <a href="{{ url_for('prompts.list_my_prompts') }}">My Prompts</a>
           <a href="{{ url_for('collections.index') }}">Collections</a>
-          {# Phase 5: the Admin link goes here. #}
+          {% if current_user.is_admin %}
+            <a href="{{ url_for('moderation.list_queue') }}">Admin</a>
+          {% endif %}
           {% block nav_user_links %}{% endblock %}
           <a href="{{ url_for('profile.view_profile') }}">Profile</a>
           <form class="inline-form" method="post" action="{{ url_for('auth.logout') }}">

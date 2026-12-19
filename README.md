@@ -72,6 +72,31 @@ Requirements: Python 3.11 or newer. All commands run from the repository root.
    python -m pytest
    ```
 
+## Running with Docker
+
+Build the container image from the repository root:
+
+```bash
+docker build -t prompt-library-workbench .
+```
+
+Run the application locally (migrations and initial tag seeding run automatically on startup):
+
+```bash
+docker run --rm -p 5000:5000 \
+  -e FLASK_CONFIG=development \
+  -e SECRET_KEY="replace-with-a-random-secret-key" \
+  -e ADMIN_USERNAME=admin \
+  -e ADMIN_EMAIL=admin@example.com \
+  -e ADMIN_PASSWORD="ChangeMe123!" \
+  -v promptlib_data:/app/instance \
+  prompt-library-workbench
+```
+
+Then open http://127.0.0.1:5000.
+
+For production behind an HTTPS reverse proxy, set `-e FLASK_CONFIG=production`, provide a random 32+ character `SECRET_KEY` (`python -c "import secrets; print(secrets.token_hex(32))"`), and pass your `DATABASE_URL`.
+
 When a model changes, create a new migration with
 `flask --app src/wsgi.py db migrate -m "describe the change"` and review the generated file before
 committing it. Production settings are described in [deployment/README.md](deployment/README.md).

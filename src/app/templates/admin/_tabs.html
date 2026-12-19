@@ -1,0 +1,7 @@
+{# Tabs shared by the administration pages (Design Figure 15). `active` is "reports" or "tags". #}
+<nav class="admin-tabs" aria-label="Administration">
+  <a class="btn btn--ghost" href="{{ url_for('moderation.list_queue') }}"
+     {%- if active == "reports" %} aria-current="page"{% endif %}>Reports queue</a>
+  <a class="btn btn--ghost" href="{{ url_for('tags.list_tags') }}"
+     {%- if active == "tags" %} aria-current="page"{% endif %}>Tag management</a>
+</nav>

@@ -14,7 +14,7 @@
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="topbar">
-    <div class="topbar__inner">
+    <div class="topbar__inner{% if current_user %} topbar__inner--member{% endif %}">
       <a class="brand" href="{{ url_for('search.search') }}" aria-label="PromptLib home">
         <span class="brand__brace" aria-hidden="true">{{ '{{' }}</span>PromptLib<span class="brand__brace" aria-hidden="true">{{ '}}' }}</span>
       </a>
@@ -32,6 +32,10 @@
         <a href="{{ url_for('pages.faq') }}">FAQ</a>
         {% if current_user %}
           <a href="{{ url_for('follows.following_feed') }}">Following</a>
+          <a href="{{ url_for('notifications.list_notifications') }}"
+             {% if unread_notifications %}aria-label="Notifications, {{ unread_notifications }} unread"{% endif %}>Notifications
+            {%- if unread_notifications %}<span class="nav-badge" aria-hidden="true">{{ unread_notifications if unread_notifications < 100 else "99+" }}</span>{% endif -%}
+          </a>
           <a href="{{ url_for('prompts.list_my_prompts') }}">My Prompts</a>
           <a href="{{ url_for('collections.index') }}">Collections</a>
           {% if current_user.is_admin %}
@@ -55,10 +59,6 @@
     {% include "partials/_alerts.html" %}
     {% block content %}{% endblock %}
   </main>
-
-  <footer class="footer">
-    <p>AI Prompt Library &amp; Workbench, CSAI 203, Fall 2026</p>
-  </footer>
   {% block scripts %}{% endblock %}
 </body>
 </html>

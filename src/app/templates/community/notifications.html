@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "partials/_forms.html" import csrf_field %}
+{% block title %}Notifications{% endblock %}
+
+{% block content %}
+<section class="search-page" aria-labelledby="notifications-heading">
+  <header class="notifications-header">
+    <div>
+      <h1 id="notifications-heading">Notifications</h1>
+      <p class="lead">Forks, ratings, reviews and follows of your work, and the outcome of your reports.</p>
+    </div>
+    {% if unread_notifications %}
+      <form class="inline-form" method="post" action="{{ url_for('notifications.mark_all_read') }}">
+        {{ csrf_field() }}
+        <button class="btn btn--secondary" type="submit">Mark all as read</button>
+      </form>
+    {% endif %}
+  </header>
+
+  {% if notifications_page.items %}
+    <ul class="notification-list">
+      {% for notification in notifications_page.items %}
+        {% if notification.kind == "Follow" and notification.actor and not notification.actor.is_suspended %}
+          {% set target = url_for('follows.author_profile', username=notification.actor.username) %}
+        {% elif notification.prompt and notification.prompt.status == "Published" and not notification.prompt.owner.is_suspended %}
+          {% set target = url_for('search.view_details', prompt_id=notification.prompt_id) %}
+        {% else %}
+          {% set target = none %}
+        {% endif %}
+        <li class="notification{% if not notification.is_read %} notification--unread{% endif %}">
+          <p class="notification__message">
+            {% if not notification.is_read %}<span class="visually-hidden">Unread: </span>{% endif %}
+            {{ notification.message }}
+          </p>
+          <p class="notification__time">
+            <time datetime="{{ notification.created_at.isoformat() }}">{{ notification.created_at.strftime('%d %b %Y, %H:%M') }}</time>
+          </p>
+          {% if target or not notification.is_read %}
+            <form class="notification__actions" method="post"
+                  action="{{ url_for('notifications.mark_read', notification_id=notification.id) }}">
+              {{ csrf_field() }}
+              {% if target %}
+                <input type="hidden" name="next" value="{{ target }}">
+                <button class="btn btn--ghost btn--sm" type="submit">Open</button>
+              {% else %}
+                <button class="btn btn--ghost btn--sm" type="submit">Mark as read</button>
+              {% endif %}
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+
+    {% if notifications_page.pages > 1 %}
+      <nav class="pagination" aria-label="Notification pages">
+        {% if notifications_page.has_prev %}
+          <a class="pagination__step" href="{{ url_for('notifications.list_notifications', page=notifications_page.prev_num) }}" rel="prev">Previous</a>
+        {% else %}
+          <span class="pagination__step pagination__step--disabled" aria-disabled="true">Previous</span>
+        {% endif %}
+        <ol class="pagination__pages">
+          {% for page_number in notifications_page.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+            {% if page_number %}
+              <li>
+                {% if page_number == notifications_page.page %}
+                  <span class="pagination__page pagination__page--current" aria-current="page">{{ page_number }}</span>
+                {% else %}
+                  <a class="pagination__page" href="{{ url_for('notifications.list_notifications', page=page_number) }}">{{ page_number }}</a>
+                {% endif %}
+              </li>
+            {% else %}
+              <li><span class="pagination__ellipsis" aria-hidden="true">…</span></li>
+            {% endif %}
+          {% endfor %}
+        </ol>
+        {% if notifications_page.has_next %}
+          <a class="pagination__step" href="{{ url_for('notifications.list_notifications', page=notifications_page.next_num) }}" rel="next">Next</a>
+        {% else %}
+          <span class="pagination__step pagination__step--disabled" aria-disabled="true">Next</span>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <section class="search-empty" aria-labelledby="notifications-empty-heading">
+      <h2 id="notifications-empty-heading">No notifications yet</h2>
+      <p>When someone forks, rates or reviews one of your published prompts, or follows you, it shows up here.
+        <a href="{{ url_for('prompts.list_my_prompts') }}">Go to My Prompts</a> to publish one.</p>
+    </section>
+  {% endif %}
+</section>
+{% endblock %}

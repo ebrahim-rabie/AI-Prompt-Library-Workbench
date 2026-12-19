@@ -5,6 +5,7 @@ from ..models.enums import AccountStatus, PromptStatus
 from ..repositories.prompt_repository import PromptRepository
 from ..repositories.transaction import transaction
 from .errors import PromptNotAvailable
+from .notification_service import NotificationService
 
 
 class ForkNotAllowed(Exception):
@@ -74,5 +75,6 @@ class ForkService:
             forked.versions.append(forked_version)
 
             PromptRepository.add(forked)
+            NotificationService.on_fork(source, user)
 
         return forked

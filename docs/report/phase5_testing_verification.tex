@@ -1,0 +1,49 @@
+\section{Testing \& Verification Summary}
+\label{sec:testing-verification}
+
+\subsection{Test coverage and execution}
+
+At commit \texttt{00c97b0}, pytest collected 161 unit tests covering validation,
+authentication, publishing, search, collections, moderation and Workbench
+output. A further 180 integration tests checked HTTP responses and saved data
+using Flask's test client and SQLite. Both jobs in
+\href{https://github.com/ebrahim-rabie/AI-Prompt-Library-Workbench/actions/runs/50459762494}{GitHub Actions run 50459762494}
+passed on Ubuntu. One ran pytest with Python 3.12. The other built the Docker
+image, started the container and checked \texttt{/faq}.
+
+\textbf{Manual review.} We inspected the HTML for two accounts. The author
+rolled back to version 1 and saw version 3 with the original text and both
+earlier versions in the history. In the reader's Favorites, archiving replaced
+the link with \emph{Prompt no longer available}. Restoring the prompt brought it back.
+
+\subsection{Non-functional requirements}
+
+\textbf{NFR-01 Performance.} The \href{https://github.com/ebrahim-rabie/AI-Prompt-Library-Workbench/blob/b5e98171d78d4183ce6159576ed4f0a6e1debf1d/docs/nfr01_performance_results.md}{five-minute load test}
+used 1,000 published prompts and 20 simultaneous users. The 95th percentile
+was 403.0~ms for search, 363.7~ms for filtering and sorting, and 177.5~ms for
+details. All three met the two-second limit. One of 27,160 requests failed
+(0.0037\%), below the 1\% limit.
+
+\textbf{NFR-02 Security.} All 22 \href{https://github.com/ebrahim-rabie/AI-Prompt-Library-Workbench/blob/00c97b092e41627ccfbe4858c3832f2427abe0e1/tests/integration/test_nfr02_security.py}{security checks} passed.
+Five accounts sharing a password had distinct salted hashes. Protected routes
+returned HTTP 401 for guests and 403 for insufficient permissions. Pages
+escaped script tags in titles, template text and reviews.
+
+\textbf{NFR-03 Usability.} Results pending. At least four of five outside
+users must register, publish a two-variable prompt, find another prompt and
+use its Workbench unaided within ten minutes. The mean System Usability
+Scale score must reach 68 out of 100.
+
+\textbf{NFR-04 Reliability.} The \href{https://github.com/ebrahim-rabie/AI-Prompt-Library-Workbench/blob/00c97b092e41627ccfbe4858c3832f2427abe0e1/tests/integration/test_reliability.py}{failure tests}
+confirmed that all 30 invalid requests returned the expected errors without
+exposing a traceback or changing saved data. A simulated database failure
+while saving version 3 returned HTTP 503. All tables matched the earlier
+snapshot and version 2 remained current.
+In a \href{https://github.com/ebrahim-rabie/AI-Prompt-Library-Workbench/blob/5df74421077a5132959e28396853c49fbcfd5db3/tests/integration/test_concurrent_ratings.py}{separate test at \texttt{5df7442}},
+20 accounts rated one prompt concurrently, then updated their ratings.
+The count stayed at 20 and the average rose from 3.3 to 4.8 as expected.
+
+\textbf{NFR-05 Compatibility.} Results pending. Eight pages must work without
+horizontal scrolling at 360, 768 and 1,366~px in Chrome, Firefox and Edge.
+Each browser must support search (UC-04), My Prompts (UC-07) and the
+Workbench (UC-12).

@@ -5,6 +5,7 @@ Covers FR-09, FR-10, FR-11 (Design Figure 7).
 from flask import Blueprint, g, render_template, request
 
 from ..models.enums import PromptStatus, TargetModel
+from ..services.collection_service import CollectionService
 from ..services.errors import PromptNotAvailable
 from ..services.search_service import (
     MIN_RATING_OPTIONS,
@@ -91,8 +92,9 @@ def view_details(prompt_id):
     A missing prompt and one the viewer may not see get the same 404 page, so the
     response does not tell anyone which IDs hold drafts or hidden prompts.
     """
+    viewer = g.get("user")
     try:
-        details = SearchService.get_prompt_details(prompt_id, viewer=g.get("user"))
+        details = SearchService.get_prompt_details(prompt_id, viewer=viewer)
     except PromptNotAvailable:
         details = None
     if details is None:
@@ -100,7 +102,11 @@ def view_details(prompt_id):
 
     version = details["version"]
     workbench_inputs = None
-    if details["prompt"].status == PromptStatus.PUBLISHED and version is not None:
-        workbench_inputs = WorkbenchService.build_inputs(version)
+    collections = []
+    if details["prompt"].status == PromptStatus.PUBLISHED:
+        if version is not None:
+            workbench_inputs = WorkbenchService.build_inputs(version)
+        if viewer is not None:
+            collections = CollectionService.list_collections(viewer)
     return render_template("prompt_detail.html", unavailable=False,
-                           workbench_inputs=workbench_inputs, **details)
+                           workbench_inputs=workbench_inputs, collections=collections, **details)

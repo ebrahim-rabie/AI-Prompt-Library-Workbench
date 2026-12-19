@@ -12,7 +12,7 @@ from ..models.validators import PLACEHOLDER_RE, extract_variable_names
 from ..services.errors import ValidationError
 from ..services.prompt_service import MAX_VARIABLES, NOT_A_DRAFT, PromptService
 from ..services.tag_service import TagService
-from ..services.version_service import VersionService
+from ..services.version_service import MAX_CHANGE_NOTE_LENGTH, VersionService
 from . import PROMPT_URL
 
 prompt_bp = Blueprint("prompts", __name__)
@@ -66,27 +66,30 @@ def _read_form():
     }
 
 
-def _saved_values(draft):
-    """The editor fields of a saved draft."""
-    version = draft.latest_version()
+def _saved_values(prompt):
+    """Fill the editor from a prompt and its latest saved version."""
+    version = prompt.latest_version()
     return {
-        "title": draft.title,
-        "description": draft.description,
-        "target_model": draft.target_model,
+        "title": prompt.title,
+        "description": prompt.description,
+        "target_model": prompt.target_model,
         "template_body": version.template_body if version else "",
-        "tag_ids": [str(tag.id) for tag in draft.tags],
+        "tag_ids": [str(tag.id) for tag in prompt.tags],
         "variables": {variable.name: variable for variable in version.variables} if version else {},
     }
 
 
-def _render_editor(draft=None, values=None, errors=None, status=200):
-    """The editor (Design Figure 13). `draft` is None for a new prompt that is not saved yet."""
+def _render_editor(draft=None, values=None, errors=None, status=200, *, version_prompt=None):
+    """Render the shared editor for a new draft, saved draft, or published edit."""
     values = values or {}
     variable_names = extract_variable_names(values.get("template_body", ""))[:MAX_VARIABLES]
+    heading = "Edit Published Prompt" if version_prompt is not None else ("Edit Draft" if draft else "New Prompt")
     return render_template(
         "editor.html",
-        heading="Edit Draft" if draft else "New Prompt",
+        heading=heading,
         draft=draft,
+        version_prompt=version_prompt,
+        max_change_note_length=MAX_CHANGE_NOTE_LENGTH,
         values=values,
         errors=errors or {},
         target_models=TargetModel.ALL,

@@ -15,7 +15,7 @@ import re
 import pytest
 from markupsafe import escape
 
-from app.models import Prompt, PromptVariable, PromptVersion, Report, Review, Tag, User
+from app.models import Collection, Prompt, PromptVariable, PromptVersion, Report, Review, Tag, User
 from app.models.enums import PromptStatus, ReportReason, Role, TagCategory
 from tests.conftest import sign_in
 
@@ -43,7 +43,17 @@ ACCESS = {
     "/prompts/<prompt_id>/publish": OWNER,
     "/prompts/<prompt_id>/archive": OWNER,
     "/prompts/<prompt_id>/restore": OWNER,
+    "/prompts/<prompt_id>/versions/new": OWNER,
+    "/prompts/<prompt_id>/versions": OWNER,
+    "/prompts/<prompt_id>/versions/<version_number>": OWNER,
+    "/prompts/<prompt_id>/versions/<version_number>/rollback": OWNER,
     "/prompts/<prompt_id>/fork": NOT_OWNER,
+    "/collections": MEMBER,
+    "/collections/<collection_id>": OWNER,
+    "/collections/<collection_id>/rename": OWNER,
+    "/collections/<collection_id>/delete": OWNER,
+    "/collections/prompts/<prompt_id>/add": MEMBER,  # Destination ownership is tested in test_collections.
+    "/collections/<collection_id>/prompts/<prompt_id>/remove": OWNER,
     "/admin/reports": ADMIN,
     "/admin/reports/<report_id>/resolve": ADMIN,
     "/admin/tags": ADMIN,
@@ -75,21 +85,23 @@ def _calls(app, access, ids):
 
 @pytest.fixture
 def world(db, make_user):
-    """Alice owns a draft; there is a tag and a pending report; Bob is another member."""
+    """Alice owns prompts and a collection; Bob is another member."""
     alice = make_user("alice")
     bob = make_user("bob")
     draft = Prompt(owner=alice, status=PromptStatus.DRAFT, title="Alice's draft", description="Private")
     draft.versions.append(PromptVersion(version_number=1, template_body="Explain {{topic}}"))
     published = Prompt(owner=alice, status=PromptStatus.PUBLISHED, title="Alice's prompt", description="Public")
     published.versions.append(PromptVersion(version_number=1, template_body="Summarize {{topic}}"))
+    collection = Collection(user=alice, name="Reading list")
     tag = Tag(name="Writing", category=TagCategory.TASK)
-    db.session.add_all([draft, published, tag])
+    db.session.add_all([draft, published, collection, tag])
     db.session.commit()
     report = Report(reporter_id=bob.id, target_prompt_id=published.id, reason=ReportReason.SPAM)
     db.session.add(report)
     db.session.commit()
     return {"alice": alice, "bob": bob, "draft": draft, "published": published,
             "ids": {"prompt_id": draft.id, "tag_id": tag.id, "report_id": report.id,
+                    "collection_id": collection.id, "version_number": published.versions[0].version_number,
                     "export_format": "txt", "filename": "css/main.css"}}
 
 

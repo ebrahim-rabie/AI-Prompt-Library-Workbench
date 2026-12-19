@@ -35,7 +35,9 @@ jobs:
       - name: Check the FAQ page
         id: faq
         # The image runs in production mode behind an HTTPS proxy, so say the request came over HTTPS.
-        run: curl --fail --show-error --silent --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 -H "X-Forwarded-Proto: https" http://127.0.0.1:5000/faq
+        run: |
+          curl --fail --show-error --silent --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 \
+            -H "X-Forwarded-Proto: https" http://127.0.0.1:5000/faq
       - name: Show container logs on failure
         if: failure() && steps.faq.outcome == 'failure'
         run: docker logs promptlib-ci

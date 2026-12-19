@@ -13,7 +13,7 @@ matching folder under templates/. create_app() calls register_blueprints() once.
 """
 from importlib import import_module
 
-MAX_PROMPT_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
+MAX_PROMPT_ID = 2_147_483_647  # PostgreSQL INTEGER maximum; used for every id in a URL
 # Every route with a prompt or review ID uses these rules, so a huge ID is a 404 and never a DB error.
 PROMPT_URL = f"/prompts/<int(min=1, max={MAX_PROMPT_ID}):prompt_id>"
 REVIEW_URL = f"/reviews/<int(min=1, max={MAX_PROMPT_ID}):review_id>"

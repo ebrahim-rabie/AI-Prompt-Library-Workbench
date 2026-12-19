@@ -135,3 +135,33 @@ def test_failed_version_save_preserves_history_and_shows_a_safe_error(client, db
     history = client.get(f"/prompts/{prompt_id}/versions")
     assert history.status_code == 200
     assert 'id="selected-version">Version 2</h2>' in history.get_data(as_text=True)
+
+
+HUGE = "99999999999999999999"  # larger than any database integer
+
+
+def test_huge_page_numbers_and_ids_never_cause_a_server_error(client, db, make_user):
+    """A page or id too large for the database gives a normal page or 404, never 500 (NFR-04)."""
+    member = make_user("member")
+    admin = make_user("admin")
+    admin.role = "Administrator"
+    db.session.commit()
+    sign_in(client, "member")
+    _published_prompt(client, db, member)
+    client.post("/logout")
+
+    # Out-of-range pages show the last page, as smaller out-of-range numbers already did.
+    for url in [f"/search?page={HUGE}", f"/discover?page={HUGE}", f"/users/member?page={HUGE}"]:
+        response = client.get(url)
+        assert response.status_code == 200, url
+        _assert_no_debug_page(response)
+    assert "Explain a topic" in client.get(f"/search?page={HUGE}").get_data(as_text=True)
+
+    sign_in(client, "member")
+    for url in [f"/following?page={HUGE}", f"/notifications?page={HUGE}", f"/prompts/{HUGE}", f"/collections/{HUGE}"]:
+        assert client.get(url).status_code in (200, 404), url
+
+    client.post("/logout")
+    sign_in(client, "admin")
+    for url in [f"/admin/reports/{HUGE}/resolve", f"/admin/tags/{HUGE}/rename", f"/admin/tags/{HUGE}/delete"]:
+        assert client.post(url, data={"action": "Dismiss", "name": "Renamed"}).status_code == 404, url

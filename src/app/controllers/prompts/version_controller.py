@@ -3,9 +3,8 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from ...middleware.auth import AuthMiddleware
-from ...repositories.transaction import PersistenceError
 from ...models.enums import PromptStatus
-from ...services.errors import ValidationError
+from ...services.errors import PersistenceError, ValidationError
 from ...services.version_service import VersionService
 from .. import PROMPT_URL
 from .prompt_controller import _owned_prompt, _read_form, _render_editor, _saved_values

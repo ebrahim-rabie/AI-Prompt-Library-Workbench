@@ -1,9 +1,10 @@
 """Prompt and review reporting."""
-from sqlalchemy.exc import IntegrityError
-
-from ..extensions import db
-from ..models import Prompt, Report, Review
+from ..models import Report
 from ..models.enums import PromptStatus, ReportReason, ReportStatus, ReviewStatus
+from ..repositories.prompt_repository import PromptRepository
+from ..repositories.report_repository import ReportRepository
+from ..repositories.review_repository import ReviewRepository
+from ..repositories.transaction import ConstraintViolation, transaction
 from .errors import AlreadyReportedError, ForbiddenActionError, PromptNotAvailable, ValidationError
 
 DETAILS_MAX = 300
@@ -34,7 +35,7 @@ class ReportService:
             raise ValueError("Specify exactly one of prompt_id or review_id.")
 
         if prompt_id is not None:
-            prompt = db.session.get(Prompt, prompt_id)
+            prompt = PromptRepository.get(prompt_id)
             if prompt is None or prompt.status != PromptStatus.PUBLISHED:
                 raise PromptNotAvailable()
             if prompt.owner is not None and prompt.owner.is_suspended:
@@ -43,15 +44,9 @@ class ReportService:
                 raise ForbiddenActionError(OWN_PROMPT_REPORT_ERROR)
 
             already_error = ALREADY_REPORTED_PROMPT_ERROR
-            existing = db.session.scalar(
-                db.select(Report).where(
-                    Report.reporter_id == reporter.id,
-                    Report.target_prompt_id == prompt.id,
-                )
-            )
             target_kwargs = {"target_prompt_id": prompt.id, "target_review_id": None}
         else:
-            review = db.session.get(Review, review_id)
+            review = ReviewRepository.get(review_id)
             if review is None or review.status != ReviewStatus.VISIBLE:
                 raise PromptNotAvailable()
             if review.prompt is None or review.prompt.status != PromptStatus.PUBLISHED:
@@ -62,15 +57,9 @@ class ReportService:
                 raise ForbiddenActionError(OWN_REVIEW_REPORT_ERROR)
 
             already_error = ALREADY_REPORTED_REVIEW_ERROR
-            existing = db.session.scalar(
-                db.select(Report).where(
-                    Report.reporter_id == reporter.id,
-                    Report.target_review_id == review.id,
-                )
-            )
             target_kwargs = {"target_prompt_id": None, "target_review_id": review.id}
 
-        if existing is not None:
+        if ReportRepository.has_reported(reporter.id, **target_kwargs):
             raise AlreadyReportedError(already_error)
 
         valid_reason, cleaned_details = _validate_report_input(reason, details)
@@ -82,14 +71,10 @@ class ReportService:
             **target_kwargs,
         )
         try:
-            db.session.add(report)
-            db.session.commit()
-        except IntegrityError as exc:
-            db.session.rollback()
+            with transaction():
+                ReportRepository.add(report)
+        except ConstraintViolation as exc:
             raise AlreadyReportedError(already_error) from exc
-        except Exception:
-            db.session.rollback()
-            raise
         return report
 
     @staticmethod
@@ -109,22 +94,6 @@ class ReportService:
         if user is None:
             return {"prompt": False, "reviews": set()}
 
-        prompt_reported = (
-            db.session.scalar(
-                db.select(Report.id).where(
-                    Report.reporter_id == user.id,
-                    Report.target_prompt_id == prompt_id,
-                )
-            )
-            is not None
-        )
-        reported_reviews = set()
-        if review_ids:
-            rows = db.session.scalars(
-                db.select(Report.target_review_id).where(
-                    Report.reporter_id == user.id,
-                    Report.target_review_id.in_(review_ids),
-                )
-            ).all()
-            reported_reviews = set(rows)
+        prompt_reported = ReportRepository.has_reported(user.id, target_prompt_id=prompt_id)
+        reported_reviews = ReportRepository.reported_review_ids(user.id, review_ids)
         return {"prompt": prompt_reported, "reviews": reported_reviews}

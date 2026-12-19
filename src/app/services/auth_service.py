@@ -30,6 +30,10 @@ def _clean(value):
 
 
 class AuthService:
+    @staticmethod
+    def get_user(user_id):
+        return UserRepository.get(user_id)
+
     # --- passwords (NFR-02a: only a salted hash is stored) ----------------------
     @staticmethod
     def hash_password(password):

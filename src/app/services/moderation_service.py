@@ -3,9 +3,12 @@
 listPending(), resolve(), hideTarget() and suspendUser() of Figure 3.
 createReport() (FR-18, Figure 9) belongs to this service too and is added with FR-18.
 """
-from ..extensions import db
-from ..models import ModerationAction, Report
+from ..models import ModerationAction
 from ..models.enums import AccountStatus, ActionType, PromptStatus, ReportStatus, ReviewStatus
+from ..repositories.moderation_action_repository import ModerationActionRepository
+from ..repositories.prompt_repository import PromptRepository
+from ..repositories.report_repository import ReportRepository
+from ..repositories.transaction import transaction
 from .errors import ValidationError
 
 NOTE_MAX = 500
@@ -22,11 +25,7 @@ class ModerationService:
     @staticmethod
     def list_pending():
         """Pending reports, oldest first (UC-17 step 1)."""
-        return db.session.scalars(
-            db.select(Report)
-            .where(Report.status == ReportStatus.PENDING)
-            .order_by(Report.created_at, Report.id)
-        ).all()
+        return ReportRepository.pending()
 
     @staticmethod
     def resolve(report_id, admin, action_type, note=None):
@@ -36,7 +35,7 @@ class ModerationService:
         about the same prompt or review as Resolved. Returns the action, or None when no
         report has this id. Raises ValidationError and changes nothing when the input is invalid.
         """
-        report = db.session.get(Report, report_id)
+        report = ReportRepository.get(report_id)
         if report is None:
             return None
         if report.status != ReportStatus.PENDING:
@@ -56,20 +55,16 @@ class ModerationService:
         if errors:
             raise ValidationError(errors)
 
-        try:
+        with transaction():
             action = ModerationAction(admin_id=admin.id, action_type=action_type, note=note)
-            db.session.add(action)
+            ModerationActionRepository.add(action)
             if action_type == ActionType.HIDE:
                 ModerationService.hide_target(report)
             elif action_type == ActionType.SUSPEND:
                 ModerationService.suspend_user(ModerationService._target_user(report))
-            for pending in ModerationService._pending_reports_on_same_item(report):
+            for pending in ReportRepository.pending_for_target(report):
                 pending.status = ReportStatus.RESOLVED
                 pending.moderation_action = action
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-            raise
         return action
 
     @staticmethod
@@ -87,7 +82,7 @@ class ModerationService:
         The user cannot sign in any more; AuthMiddleware ends a session that is still open.
         """
         user.status = AccountStatus.SUSPENDED
-        for prompt in user.prompts.filter_by(status=PromptStatus.PUBLISHED):
+        for prompt in PromptRepository.for_owner(user.id, PromptStatus.PUBLISHED):
             prompt.status = PromptStatus.HIDDEN
 
     @staticmethod
@@ -96,13 +91,3 @@ class ModerationService:
         if report.target_prompt is not None:
             return report.target_prompt.owner
         return report.target_review.user
-
-    @staticmethod
-    def _pending_reports_on_same_item(report):
-        if report.target_prompt_id is not None:
-            same_item = Report.target_prompt_id == report.target_prompt_id
-        else:
-            same_item = Report.target_review_id == report.target_review_id
-        return db.session.scalars(
-            db.select(Report).where(same_item, Report.status == ReportStatus.PENDING)
-        ).all()

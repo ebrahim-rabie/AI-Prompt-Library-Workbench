@@ -41,36 +41,41 @@ TONES = ("concise", "analytical", "friendly", "technical", "executive")
 
 def seed_performance_dataset(count=1000, user_count=25, seed=2026):
     """Populate the active Flask app database up to ``count`` published prompts."""
-    from app.extensions import db
-    from app.models import Collection, FAVORITES_NAME, Prompt, PromptVariable, PromptVersion, Rating, Review, Tag, User
+    from app.models import Collection, FAVORITES_NAME, Prompt, PromptVariable, PromptVersion, Rating, Review, User
     from app.models.enums import AccountStatus, PromptStatus, ReviewStatus, Role, TargetModel, VarType
+    from app.repositories.prompt_repository import PromptRepository
+    from app.repositories.rating_repository import RatingRepository
+    from app.repositories.review_repository import ReviewRepository
+    from app.repositories.tag_repository import TagRepository
+    from app.repositories.transaction import transaction
+    from app.repositories.user_repository import UserRepository
     from deployment.seed import seed_tags
 
     rng = random.Random(seed)
     seed_tags()
-    tags = db.session.scalars(db.select(Tag).order_by(Tag.id)).all()
+    tags = TagRepository.by_id_order()
 
     # Reuse one salted hash for synthetic load-test users so seeding stays fast.
     password_hash = generate_password_hash("PerfPass123!")
     authors = []
-    for idx in range(1, user_count + 1):
-        username = f"perf_author_{idx:02d}"
-        user = User.find_by_username_or_email(username)
-        if user is None:
-            user = User(
-                username=username,
-                email=f"{username}@example.com",
-                password_hash=password_hash,
-                display_name=f"Perf Author {idx:02d}",
-                role=Role.REGISTERED,
-                status=AccountStatus.ACTIVE,
-            )
-            user.collections.append(Collection(name=FAVORITES_NAME, is_default=True))
-            db.session.add(user)
-        authors.append(user)
-    db.session.commit()
+    with transaction():
+        for idx in range(1, user_count + 1):
+            username = f"perf_author_{idx:02d}"
+            user = UserRepository.find_by_username_or_email(username)
+            if user is None:
+                user = User(
+                    username=username,
+                    email=f"{username}@example.com",
+                    password_hash=password_hash,
+                    display_name=f"Perf Author {idx:02d}",
+                    role=Role.REGISTERED,
+                    status=AccountStatus.ACTIVE,
+                )
+                user.collections.append(Collection(name=FAVORITES_NAME, is_default=True))
+                UserRepository.add(user)
+            authors.append(user)
 
-    existing_published = db.session.query(Prompt).filter_by(status=PromptStatus.PUBLISHED).count()
+    existing_published = PromptRepository.published_count()
     to_create = max(0, count - existing_published)
     if to_create == 0:
         return existing_published
@@ -78,7 +83,7 @@ def seed_performance_dataset(count=1000, user_count=25, seed=2026):
     base_time = datetime(2026, 1, 1, 9, 0, 0)
     batch_size = 100
 
-    for offset in range(to_create):
+    def add_prompt(offset):
         number = existing_published + offset + 1
         author = authors[offset % len(authors)]
         topic = TOPICS[offset % len(TOPICS)]
@@ -139,28 +144,28 @@ def seed_performance_dataset(count=1000, user_count=25, seed=2026):
             ),
         ])
         prompt.versions.append(version)
-        db.session.add(prompt)
+        PromptRepository.add(prompt)
 
         # Add ratings and a review on every 5th prompt so details & cards exercise real joins.
         if offset % 5 == 0 and len(authors) >= 3:
-            db.session.flush()
             rater = authors[(offset + 1) % len(authors)]
             score = max(1, min(5, int(round(avg_rating))))
-            db.session.add(Rating(user_id=rater.id, prompt_id=prompt.id, value=score))
-            db.session.add(
+            RatingRepository.add(Rating(user_id=rater.id, prompt=prompt, value=score))
+            ReviewRepository.add(
                 Review(
                     user_id=rater.id,
-                    prompt_id=prompt.id,
+                    prompt=prompt,
                     comment=f"Clear structure and helpful defaults for {topic}.",
                     status=ReviewStatus.VISIBLE,
                 )
             )
 
-        if (offset + 1) % batch_size == 0:
-            db.session.commit()
+    for start in range(0, to_create, batch_size):
+        with transaction():
+            for offset in range(start, min(start + batch_size, to_create)):
+                add_prompt(offset)
 
-    db.session.commit()
-    return db.session.query(Prompt).filter_by(status=PromptStatus.PUBLISHED).count()
+    return PromptRepository.published_count()
 
 
 def main():

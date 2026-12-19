@@ -15,8 +15,12 @@ class UserRepository(BaseRepository):
         value = (identifier or "").strip().lower()
         if not value:
             return None
+        return UserRepository.match_account(value, value)
+
+    @staticmethod
+    def match_account(username, email):
         return db.session.scalar(db.select(User).where(
-            or_(func.lower(User.username) == value, func.lower(User.email) == value)
+            or_(func.lower(User.username) == username.lower(), func.lower(User.email) == email.lower())
         ))
 
     @staticmethod

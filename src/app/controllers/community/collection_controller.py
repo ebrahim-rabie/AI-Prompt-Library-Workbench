@@ -4,13 +4,12 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 
 from ...middleware.auth import AuthMiddleware
 from ...models.enums import PromptStatus
-from ...repositories.transaction import PersistenceError
 from ...services.collection_service import (
     MAX_COLLECTION_DESCRIPTION_LENGTH,
     MAX_COLLECTION_NAME_LENGTH,
     CollectionService,
 )
-from ...services.errors import ValidationError
+from ...services.errors import PersistenceError, ValidationError
 from ...services.prompt_service import PromptService
 from .. import PROMPT_URL
 

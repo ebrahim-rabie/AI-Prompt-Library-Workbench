@@ -26,7 +26,7 @@ from functools import wraps
 
 from flask import abort, current_app, flash, g, request, session
 
-from ..repositories.user_repository import UserRepository
+from ..services.auth_service import AuthService
 
 SESSION_USER_KEY = "user_id"
 SESSION_LAST_SEEN_KEY = "last_seen"
@@ -95,7 +95,7 @@ class AuthMiddleware:
                   "info")
             return
 
-        user = UserRepository.get(user_id)
+        user = AuthService.get_user(user_id)
         if user is None or user.is_suspended:
             # Account removed or suspended by an administrator while signed in.
             AuthMiddleware.end_session()

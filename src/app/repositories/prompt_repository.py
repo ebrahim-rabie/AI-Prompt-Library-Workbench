@@ -129,3 +129,7 @@ class PromptRepository(BaseRepository):
         """Break ties by creation time and ID for stable page boundaries."""
         columns = (*priority_columns, Prompt.created_at, Prompt.id)
         return query.order_by(*(column.desc() for column in columns))
+
+    @staticmethod
+    def published_count():
+        return Prompt.query.filter_by(status=PromptStatus.PUBLISHED).count()

@@ -1,5 +1,7 @@
 """Exceptions raised by services and handled by controllers."""
 
+from ..repositories.transaction import PersistenceError as PersistenceError
+
 
 class ValidationError(Exception):
     """One or more input fields are invalid. `errors` maps field name -> message."""

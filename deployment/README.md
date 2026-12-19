@@ -60,8 +60,7 @@ python deployment/seed.py               # first administrator + initial tags (sa
 Start the app with a production WSGI server instead of `flask run`, for example:
 
 ```bash
-pip install gunicorn
-gunicorn --chdir src wsgi:app
+gunicorn --chdir src wsgi:app   # gunicorn is installed by requirements.txt
 ```
 
 ## What the production config does

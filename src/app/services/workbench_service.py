@@ -4,25 +4,18 @@ build_inputs(), generate_preview(), count_text() and export() follow Design Figu
 Nothing is sent to an AI model and nothing is saved: the database is only read.
 """
 
-import json
 import re
 from collections import namedtuple
-
-from werkzeug.utils import secure_filename
 
 from ..extensions import db
 from ..models import Prompt
 from ..models.enums import PromptStatus
+from ..patterns.adapters import DEFAULT_FILENAME_SANITIZER
+from ..patterns.strategies import DEFAULT_EXPORT_REGISTRY
 
 PLACEHOLDER_RE = re.compile(r"\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}")
 NUMBER_RE = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)\Z")
 MAX_GENERATED_CHARS = 1_000_000
-# Werkzeug adds "; charset=utf-8" to text/* types itself.
-EXPORT_TYPES = {
-    "txt": "text/plain",
-    "md": "text/markdown",
-    "json": "application/json; charset=utf-8",
-}
 
 FilePayload = namedtuple("FilePayload", "filename mimetype content")
 
@@ -36,7 +29,7 @@ class WorkbenchValidationError(Exception):
 
 
 class WorkbenchService:
-    EXPORT_FORMATS = tuple(EXPORT_TYPES)
+    EXPORT_FORMATS = DEFAULT_EXPORT_REGISTRY.supported_formats()
 
     @staticmethod
     def published_version(prompt_id):
@@ -75,25 +68,34 @@ class WorkbenchService:
         return len(text), len(text.split())
 
     @staticmethod
-    def export(version, inputs, export_format):
-        """Build the download for the txt, md or json format as a FilePayload."""
+    def export(
+        version,
+        inputs,
+        export_format,
+        *,
+        export_registry=DEFAULT_EXPORT_REGISTRY,
+        filename_sanitizer=DEFAULT_FILENAME_SANITIZER,
+    ):
+        """Build the download for the requested format using ExportFormatStrategy and FilenameSanitizer."""
         result = WorkbenchService.generate_preview(version, inputs)
         prompt = version.prompt
-        if export_format == "json":
-            content = json.dumps({
-                "title": prompt.title,
-                "version_number": version.version_number,
-                "values": result["values"],
-                "generated_text": result["generated_text"],
-            }, ensure_ascii=False, indent=2)
-        else:
-            content = result["generated_text"]
-
-        safe_title = secure_filename(prompt.title) or f"prompt-{prompt.id}"
+        strategy = export_registry.get(export_format)
+        content = strategy.serialize(
+            prompt_title=prompt.title,
+            version_number=version.version_number,
+            values=result["values"],
+            generated_text=result["generated_text"],
+        )
+        filename = filename_sanitizer.build_export_filename(
+            title=prompt.title,
+            version_number=version.version_number,
+            extension=strategy.extension,
+            fallback_id=prompt.id,
+        )
         return FilePayload(
-            filename=f"{safe_title}-v{version.version_number}.{export_format}",
-            mimetype=EXPORT_TYPES[export_format],
-            content=content.encode("utf-8"),
+            filename=filename,
+            mimetype=strategy.mimetype,
+            content=content,
         )
 
 

@@ -10,6 +10,7 @@ from sqlalchemy.orm import contains_eager, selectinload
 from ..extensions import db
 from ..models import Prompt, Rating, Review, Tag, User
 from ..models.enums import AccountStatus, PromptStatus, ReviewStatus, TargetModel
+from ..patterns.strategies import DEFAULT_SORT_REGISTRY
 from .errors import PromptNotAvailable
 
 MAX_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
@@ -17,12 +18,8 @@ MAX_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
 SORT_NEWEST = "newest"
 SORT_HIGHEST_RATED = "highest_rated"
 SORT_MOST_FORKED = "most_forked"
-SORT_OPTIONS = (
-    (SORT_NEWEST, "Newest"),
-    (SORT_HIGHEST_RATED, "Highest rated"),
-    (SORT_MOST_FORKED, "Most forked"),
-)
-VALID_SORTS = {key for key, _ in SORT_OPTIONS}
+SORT_OPTIONS = DEFAULT_SORT_REGISTRY.options()
+VALID_SORTS = DEFAULT_SORT_REGISTRY.keys()
 MIN_RATING_OPTIONS = (3, 4)
 
 
@@ -60,10 +57,9 @@ def normalize_min_rating(min_rating):
     return numeric if numeric in MIN_RATING_OPTIONS else None
 
 
-def normalize_sort(sort):
+def normalize_sort(sort, sort_registry=DEFAULT_SORT_REGISTRY):
     """Return a supported sort key, defaulting to newest."""
-    value = (sort or "").strip()
-    return value if value in VALID_SORTS else SORT_NEWEST
+    return sort_registry.normalize(sort)
 
 
 class SearchService:
@@ -81,6 +77,7 @@ class SearchService:
         target_model="",
         min_rating=None,
         sort=SORT_NEWEST,
+        sort_registry=DEFAULT_SORT_REGISTRY,
     ):
         """Return a Flask-SQLAlchemy pagination of published prompts from active owners.
 
@@ -104,7 +101,7 @@ class SearchService:
         clean_tag_ids = normalize_tag_ids(tag_ids)
         clean_model = normalize_target_model(target_model)
         clean_min_rating = normalize_min_rating(min_rating)
-        clean_sort = normalize_sort(sort)
+        sort_strategy = sort_registry.get(sort)
 
         prompts = (
             Prompt.query
@@ -134,12 +131,7 @@ class SearchService:
         if clean_min_rating is not None:
             prompts = prompts.filter(Prompt.average_rating >= clean_min_rating)
 
-        if clean_sort == SORT_HIGHEST_RATED:
-            prompts = prompts.order_by(Prompt.average_rating.desc(), Prompt.created_at.desc(), Prompt.id.desc())
-        elif clean_sort == SORT_MOST_FORKED:
-            prompts = prompts.order_by(Prompt.fork_count.desc(), Prompt.created_at.desc(), Prompt.id.desc())
-        else:
-            prompts = prompts.order_by(Prompt.created_at.desc(), Prompt.id.desc())
+        prompts = sort_strategy.apply(prompts)
 
         results = prompts.paginate(page=page, per_page=per_page, error_out=False)
 

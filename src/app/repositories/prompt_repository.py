@@ -21,8 +21,15 @@ class PromptRepository(BaseRepository):
 
     @staticmethod
     def published(prompt_id):
+        """The prompt when the public may see it: Published and its owner not suspended (FR-19)."""
         return db.session.scalars(
-            db.select(Prompt).where(Prompt.id == prompt_id, Prompt.status == PromptStatus.PUBLISHED)
+            db.select(Prompt)
+            .join(Prompt.owner)
+            .where(
+                Prompt.id == prompt_id,
+                Prompt.status == PromptStatus.PUBLISHED,
+                User.status == AccountStatus.ACTIVE,
+            )
         ).one_or_none()
 
     @staticmethod

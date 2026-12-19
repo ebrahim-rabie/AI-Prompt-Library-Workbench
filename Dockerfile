@@ -32,8 +32,9 @@ VOLUME ["/app/instance"]
 
 EXPOSE 5000
 
+# The header stands in for the HTTPS proxy, so production answers the page instead of redirecting.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import http.client, sys; c = http.client.HTTPConnection('127.0.0.1', 5000, timeout=3); c.request('GET', '/faq'); r = c.getresponse(); sys.exit(0 if r.status < 400 else 1)"
+    CMD python -c "import http.client, sys; c = http.client.HTTPConnection('127.0.0.1', 5000, timeout=3); c.request('GET', '/faq', headers={'X-Forwarded-Proto': 'https'}); r = c.getresponse(); sys.exit(0 if r.status == 200 else 1)"
 
 ENTRYPOINT ["/app/deployment/docker-entrypoint.sh"]
 CMD ["gunicorn", "--chdir", "src", "--bind", "0.0.0.0:5000", "--workers", "4", "--threads", "2", "wsgi:app"]

@@ -3,9 +3,10 @@
 MVC layout (Design 4.1.2):
     models/       Model layer: ORM entities and validation rules
     services/     Model layer: business rules used by the controllers
-    controllers/  Controller layer: Flask Blueprints (one per feature)
+    controllers/  Controller layer: Flask Blueprints in domain sub-packages
+                  (auth, prompts, discovery, community, admin)
     middleware/   Controller layer: session, login, role and ownership checks
-    templates/    View layer: Jinja2 templates
+    templates/    View layer: Jinja2 templates, one folder per domain
     static/       View layer: CSS and JavaScript
 """
 import os
@@ -63,47 +64,13 @@ def create_app(config_name=None):
     from .middleware.auth import AuthMiddleware
     AuthMiddleware.init_app(app)
 
-    _register_blueprints(app)
+    from .controllers import register_blueprints
+    register_blueprints(app)
 
     from .controllers.errors import register_error_handlers
     register_error_handlers(app)
 
     return app
-
-
-def _register_blueprints(app):
-    from .controllers.auth_controller import auth_bp
-    from .controllers.feedback_controller import feedback_bp
-    from .controllers.collection_controller import collection_bp
-    from .controllers.page_controller import page_bp
-    from .controllers.search_controller import search_bp
-    from .controllers.profile_controller import profile_bp
-    from .controllers.report_controller import report_bp
-    from .controllers.workbench_controller import workbench_bp
-    from .controllers.workbench_preset_controller import workbench_preset_bp
-    from .controllers.discovery_controller import discovery_bp
-    from .controllers.prompt_controller import prompt_bp
-    from .controllers.version_controller import version_bp
-    from .controllers.fork_controller import fork_bp
-    from .controllers.tag_controller import tag_bp
-    from .controllers.moderation_controller import moderation_bp
-
-    app.register_blueprint(search_bp)
-    app.register_blueprint(discovery_bp)
-    app.register_blueprint(page_bp)
-    app.register_blueprint(auth_bp)
-    app.register_blueprint(profile_bp)
-    app.register_blueprint(workbench_bp)
-    app.register_blueprint(workbench_preset_bp)
-    app.register_blueprint(prompt_bp)
-    app.register_blueprint(feedback_bp)
-    app.register_blueprint(report_bp)
-    # Phase 5 adds the Blueprints for versions, collections and admin here.
-    app.register_blueprint(version_bp)
-    app.register_blueprint(collection_bp)
-    app.register_blueprint(fork_bp)
-    app.register_blueprint(tag_bp)
-    app.register_blueprint(moderation_bp)
 
 
 def _check_production_settings(app):

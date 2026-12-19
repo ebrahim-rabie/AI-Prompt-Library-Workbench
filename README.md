@@ -107,9 +107,22 @@ committing it. Production settings are described in [deployment/README.md](deplo
 |---|---|---|
 | Model | `src/app/models/` | SQLAlchemy entities for all 10 tables, enumerations, validation rules |
 | Model | `src/app/services/` | Business rules called by the controllers (`AuthService`, `CollectionService`, ...) - names follow Design Figure 3 |
-| Controller | `src/app/controllers/` | Flask Blueprints, one per feature, and the error pages |
+| Controller | `src/app/controllers/<domain>/` | Flask Blueprints grouped into five domain sub-packages (table below), plus `errors.py` for the error pages |
 | Controller | `src/app/middleware/auth.py` | `AuthMiddleware`: `enforce_session_timeout`, `create_session`, `require_login` (401), `require_admin` (403), `check_ownership` (403), `not_owner` |
-| View | `src/app/templates/`, `src/app/static/` | Jinja2 templates (all extend `base.html`) and CSS |
+| View | `src/app/templates/<domain>/`, `src/app/static/` | Jinja2 templates in one folder per domain (all extend `base.html`; shared pieces in `partials/` and `errors/`) and CSS |
 
-New features add a Blueprint in `src/app/controllers/`, register it in `_register_blueprints()` in
-`src/app/__init__.py`, and add tests under `tests/unit/` and `tests/integration/`.
+### Domain Blueprint packages
+
+| Package | Blueprints | Requirements |
+|---|---|---|
+| `auth` | `auth`, `profile` | FR-01 to FR-03 |
+| `prompts` | `prompts`, `versions`, `forks`, `workbench`, `workbench_presets` | FR-04 to FR-08, FR-12 to FR-14, FR-22 |
+| `discovery` | `search`, `discovery`, `pages` (FAQ) | FR-09 to FR-11, FR-23 |
+| `community` | `collections`, `feedback`, `reports` | FR-15 to FR-18 |
+| `admin` | `tags`, `moderation` | FR-19, FR-20 |
+
+Each package's `__init__.py` lists its Blueprints in `BLUEPRINTS`, and `create_app()` registers all
+five packages through `register_blueprints()` in `src/app/controllers/__init__.py`. To add a feature,
+put its controller in the matching domain package, add its Blueprint to that package's `BLUEPRINTS`,
+put its templates in `templates/<domain>/`, and add tests under `tests/unit/` and `tests/integration/`.
+A new domain also needs its name in `DOMAIN_PACKAGES`.

@@ -1,12 +1,33 @@
-"""Controller layer: Flask Blueprints, one module per controller of Design Figure 3.
+"""Controller layer: Flask Blueprints grouped into domain sub-packages.
 
-Implemented: AuthController (auth_controller), ProfileController (profile_controller),
-PromptController (prompt_controller), SearchController (search_controller),
-WorkbenchController (workbench_controller), PageController (page_controller, FAQ)
-and the error pages (errors).
+    auth/       AuthController, ProfileController
+    prompts/    PromptController, VersionController, ForkController,
+                WorkbenchController, WorkbenchPresetController
+    discovery/  SearchController, DiscoveryController, PageController (FAQ)
+    community/  CollectionController, FeedbackController, ReportController
+    admin/      TagController, ModerationController
+    errors.py   error pages for the whole application
+
+Each domain package lists its Blueprints in BLUEPRINTS, and its views live in the
+matching folder under templates/. create_app() calls register_blueprints() once.
 """
+from importlib import import_module
 
 MAX_PROMPT_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
 # Every route with a prompt or review ID uses these rules, so a huge ID is a 404 and never a DB error.
 PROMPT_URL = f"/prompts/<int(min=1, max={MAX_PROMPT_ID}):prompt_id>"
 REVIEW_URL = f"/reviews/<int(min=1, max={MAX_PROMPT_ID}):review_id>"
+
+DOMAIN_PACKAGES = ("discovery", "auth", "prompts", "community", "admin")
+
+
+def register_blueprints(app):
+    """Register every domain's Blueprints on the app.
+
+    The packages are imported here, not at module level, because their controllers
+    import PROMPT_URL and REVIEW_URL from this module.
+    """
+    for name in DOMAIN_PACKAGES:
+        package = import_module(f"{__name__}.{name}")
+        for blueprint in package.BLUEPRINTS:
+            app.register_blueprint(blueprint)

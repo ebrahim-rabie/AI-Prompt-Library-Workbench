@@ -4,13 +4,13 @@ Every route is for administrators only: 401 when signed out, 403 for other users
 """
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from ..extensions import db
-from ..middleware.auth import AuthMiddleware
-from ..models import Tag
-from ..models.enums import TagCategory
-from ..models.validators import TAG_NAME_MAX
-from ..services.errors import ValidationError
-from ..services.tag_service import TagService
+from ...extensions import db
+from ...middleware.auth import AuthMiddleware
+from ...models import Tag
+from ...models.enums import TagCategory
+from ...models.validators import TAG_NAME_MAX
+from ...services.errors import ValidationError
+from ...services.tag_service import TagService
 
 tag_bp = Blueprint("tags", __name__, url_prefix="/admin/tags")
 

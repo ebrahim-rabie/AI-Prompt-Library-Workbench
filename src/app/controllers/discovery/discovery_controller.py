@@ -2,7 +2,7 @@
 
 from flask import Blueprint, g, render_template, request
 
-from ..services.discovery_service import DiscoveryService
+from ...services.discovery_service import DiscoveryService
 
 discovery_bp = Blueprint("discovery", __name__)
 
@@ -14,4 +14,4 @@ def discover():
         mode=request.args.get("tab", "trending"),
         user=g.get("user"),
     )
-    return render_template("discover.html", **result)
+    return render_template("discovery/discover.html", **result)

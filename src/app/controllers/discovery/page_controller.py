@@ -9,4 +9,4 @@ page_bp = Blueprint("pages", __name__)
 
 @page_bp.route("/faq")
 def faq():
-    return render_template("faq.html")
+    return render_template("discovery/faq.html")

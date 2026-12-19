@@ -1,17 +1,17 @@
 """Routes for prompt ratings and reviews."""
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
-from ..middleware.auth import AuthMiddleware
-from ..services.errors import ForbiddenActionError, PromptNotAvailable, ValidationError
-from ..services.feedback_service import FeedbackService
-from . import PROMPT_URL, REVIEW_URL
-from .search_controller import render_prompt_details
+from ...middleware.auth import AuthMiddleware
+from ...services.errors import ForbiddenActionError, PromptNotAvailable, ValidationError
+from ...services.feedback_service import FeedbackService
+from .. import PROMPT_URL, REVIEW_URL
+from ..discovery.search_controller import render_prompt_details
 
 feedback_bp = Blueprint("feedback", __name__)
 
 
 def _unavailable():
-    return render_template("prompt_detail.html", unavailable=True), 404
+    return render_template("discovery/prompt_detail.html", unavailable=True), 404
 
 
 def _owned_review(review_id):

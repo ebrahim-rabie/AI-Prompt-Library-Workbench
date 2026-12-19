@@ -49,7 +49,9 @@ class Prompt(db.Model):
     @property
     def rating_count(self):
         """/ratingCount in Design Figure 3: derived from the ratings table, not stored (Design 4.4.1)."""
-        return self.ratings.count()
+        from ..repositories.rating_repository import RatingRepository
+
+        return RatingRepository.count_for(self)
 
     def __repr__(self):
         return f"<Prompt {self.id} {self.title!r} {self.status}>"

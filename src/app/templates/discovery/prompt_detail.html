@@ -22,7 +22,6 @@
     <p>{{ prompt.description }}</p>
     <dl class="readonly-list">
       <div><dt>Target model</dt><dd>{{ prompt.target_model }}</dd></div>
-      {% set rating_count = prompt.rating_count %}
       <div>
         <dt>Rating</dt>
         <dd>{{ '%.1f'|format(prompt.average_rating) }} / 5 ({{ rating_count }} {{ 'rating' if rating_count == 1 else 'ratings' }})</dd>

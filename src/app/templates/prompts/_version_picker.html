@@ -1,0 +1,15 @@
+<form class="version-picker" method="get" action="{{ url_for('versions.compare', prompt_id=prompt.id) }}">
+  {% for key, label, number in [('from', 'From', from_number), ('to', 'To', to_number)] %}
+    <div class="field">
+      <label for="version-{{ key }}">{{ label }}</label>
+      <select id="version-{{ key }}" name="{{ key }}" required>
+        {% for version in versions %}
+          <option value="{{ version.version_number }}"{% if version.version_number == number %} selected{% endif %}>
+            Version {{ version.version_number }}{% if loop.first %} (latest){% endif %}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+  {% endfor %}
+  <button type="submit" class="btn btn--primary">Compare versions</button>
+</form>

@@ -21,11 +21,11 @@ if str(ROOT / "src") not in sys.path:
 # Variables already set in the environment win over the file.
 load_dotenv(ROOT / ".env")
 
-from sqlalchemy import func  # noqa: E402
-
-from app.extensions import db  # noqa: E402
-from app.models import Tag, User  # noqa: E402
+from app.models import Tag  # noqa: E402
 from app.models.enums import Role, TagCategory  # noqa: E402
+from app.repositories.tag_repository import TagRepository  # noqa: E402
+from app.repositories.transaction import transaction  # noqa: E402
+from app.repositories.user_repository import UserRepository  # noqa: E402
 from app.services.auth_service import AuthService  # noqa: E402
 from app.services.errors import ValidationError  # noqa: E402
 
@@ -50,12 +50,11 @@ INITIAL_TAGS = [
 
 def seed_tags():
     created = 0
-    for name, category in INITIAL_TAGS:
-        exists = db.session.query(Tag.id).filter(func.lower(Tag.name) == name.lower()).first()
-        if not exists:
-            db.session.add(Tag(name=name, category=category))
-            created += 1
-    db.session.commit()
+    with transaction():
+        for name, category in INITIAL_TAGS:
+            if not TagRepository.name_taken(name):
+                TagRepository.add(Tag(name=name, category=category))
+                created += 1
     return created
 
 
@@ -64,11 +63,7 @@ def seed_admin(username, email, password):
     if not (username and email and password):
         return "Administrator skipped: set ADMIN_USERNAME, ADMIN_EMAIL and ADMIN_PASSWORD."
 
-    existing = (
-        db.session.query(User)
-        .filter((func.lower(User.username) == username.lower()) | (func.lower(User.email) == email.lower()))
-        .first()
-    )
+    existing = UserRepository.match_account(username, email)
     if existing:
         if existing.is_admin:
             return f"Administrator '{existing.username}' already exists."

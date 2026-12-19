@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Compare versions{% endblock %}
+
+{% macro settings(values, other) %}
+  {% if values is none %}
+    <p class="field__hint">Absent</p>
+  {% else %}
+    {% set label, kind, default, required = values %}
+    {% set fields = [('Label', label), ('Type', 'Long Text' if kind == 'LongText' else kind),
+                     ('Default', default if default is not none else 'None'), ('Required', 'Yes' if required else 'No')] %}
+    <dl class="readonly-list">
+      {% for field, value in fields %}
+        <div>
+          <dt>{{ field }}</dt>
+          <dd>
+            {% if other and values[loop.index0] != other[loop.index0] %}
+              <mark>{{ value }}</mark>
+            {% else %}
+              {{ value }}
+            {% endif %}
+          </dd>
+        </div>
+      {% endfor %}
+    </dl>
+  {% endif %}
+{% endmacro %}
+
+{% block content %}
+<h1>Compare versions</h1>
+<p class="lead">{{ prompt.title }}</p>
+<p><a href="{{ url_for('versions.history', prompt_id=prompt.id) }}">Back to version history</a></p>
+{% if error %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endif %}
+{% if versions|length > 1 %}
+  {% include "prompts/_version_picker.html" %}
+{% endif %}
+
+{% if not error %}
+  {% if not template_changed and not variable_changes %}
+    <p class="alert alert--info">These versions have identical templates and variable settings.</p>
+  {% endif %}
+  <section class="version-diff" aria-labelledby="template-heading">
+    <h2 id="template-heading">Template</h2>
+    {% if template_changed %}
+      <p><del>Removed text</del> in version {{ from_number }} · <ins>Added text</ins> in version {{ to_number }}</p>
+    {% elif variable_changes %}
+      <p>The template text is unchanged.</p>
+    {% endif %}
+    <div class="split">
+      {% for version, spans in [(before, old_text), (after, new_text)] %}
+        {% set original = loop.first %}
+        <section class="panel">
+          <h3><a href="{{ url_for('versions.history', prompt_id=prompt.id, version_number=version.version_number) }}">Version {{ version.version_number }}</a></h3>
+          {% if version.change_note %}<p>{{ version.change_note }}</p>{% endif %}
+          <pre class="prompt-template">
+{% for changed, text in spans -%}
+  {% if not changed %}{{ text }}{% elif original %}<del>{{ text }}</del>{% else %}<ins>{{ text }}</ins>{% endif %}
+{%- endfor %}</pre>
+        </section>
+      {% endfor %}
+    </div>
+    <h2>Variable changes</h2>
+    {% for name, old, new in variable_changes %}
+      <section class="panel">
+        <h3><code>{{ '{{' }}{{ name }}{{ '}}' }}</code> · {{ 'Added' if old is none else 'Removed' if new is none else 'Changed' }}</h3>
+        <div class="split">
+          <div><strong>Version {{ from_number }}</strong>{{ settings(old, new) }}</div>
+          <div><strong>Version {{ to_number }}</strong>{{ settings(new, old) }}</div>
+        </div>
+      </section>
+    {% else %}
+      <p>No variable settings changed.</p>
+    {% endfor %}
+  </section>
+{% endif %}
+{% endblock %}

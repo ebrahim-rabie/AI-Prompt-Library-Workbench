@@ -4,15 +4,16 @@ Implemented now: validate_for_publish(), which PromptController calls before
 PromptService.publish() (Design Figure 6), and publish_problems_in_form() for editor
 fields that could not be saved.
 FR-08 adds new versions, history and rollback for published prompts.
+FR-21 compares the template and variable settings of two saved versions.
 """
 import re
 
-from sqlalchemy.exc import SQLAlchemyError
-
-from ..extensions import db
 from ..models import PromptVersion
 from ..models.enums import TargetModel
 from ..models.validators import PLACEHOLDER_RE, extract_variable_names
+from ..patterns.adapters.version_diff import diff_template
+from ..repositories.prompt_version_repository import PromptVersionRepository
+from ..repositories.transaction import transaction
 from .errors import ValidationError
 from .prompt_service import MAX_VARIABLES, PromptService, resolve_tags, validate_variable_settings
 
@@ -50,7 +51,7 @@ class VersionService:
         if errors:
             raise ValidationError(errors)
 
-        try:
+        with transaction():
             PromptService.lock_published(prompt)
             previous = prompt.latest_version()
             if previous is None:
@@ -64,31 +65,57 @@ class VersionService:
                 change_note=change_note or None,
             )
             PromptService.sync_variables(version, names, settings)
-            prompt.versions.append(version)
+            PromptVersionRepository.append(prompt, version)
             prompt.title = title
             prompt.description = description
             prompt.target_model = target_model
             prompt.tags = tags
-            db.session.commit()
-        except (SQLAlchemyError, ValidationError):
-            db.session.rollback()
-            raise
         return version
 
     @staticmethod
     def get_history(prompt):
         """Return saved versions newest first."""
-        return list(reversed(prompt.versions))
+        return PromptVersionRepository.history(prompt)
 
     @staticmethod
     def get_version(prompt, version_number):
         """Look up a version number within this prompt's history."""
-        return next((version for version in prompt.versions if version.version_number == version_number), None)
+        return PromptVersionRepository.by_number(prompt, version_number)
+
+    @staticmethod
+    def compare_versions(prompt, from_number, to_number):
+        """Compare snapshots belonging to this prompt in the order chosen by its owner."""
+        if from_number is None or to_number is None or min(from_number, to_number) < 1:
+            raise ValidationError({"versions": "Choose two saved versions."})
+        if from_number == to_number:
+            raise ValidationError({"versions": "Choose two different versions."})
+
+        before = VersionService.get_version(prompt, from_number)
+        after = VersionService.get_version(prompt, to_number)
+        if before is None or after is None:
+            return None
+
+        old_text, new_text = diff_template(before.template_body, after.template_body)
+        old_settings = _variable_settings(before)
+        new_settings = _variable_settings(after)
+        changes = []
+        for name in sorted(old_settings.keys() | new_settings.keys()):
+            old = old_settings.get(name)
+            new = new_settings.get(name)
+            if old != new:
+                changes.append((name, old, new))
+
+        return {
+            "before": before, "after": after,
+            "old_text": old_text, "new_text": new_text,
+            "template_changed": before.template_body != after.template_body,
+            "variable_changes": changes,
+        }
 
     @staticmethod
     def rollback_to(prompt, version_number):
         """Copy an older version into a new latest version of the published prompt."""
-        try:
+        with transaction():
             PromptService.lock_published(prompt)
             source = VersionService.get_version(prompt, version_number)
             latest = prompt.latest_version()
@@ -102,11 +129,7 @@ class VersionService:
             )
             settings = _variable_settings(source)
             PromptService.sync_variables(restored, settings.keys(), settings)
-            prompt.versions.append(restored)
-            db.session.commit()
-        except (SQLAlchemyError, ValidationError):
-            db.session.rollback()
-            raise
+            PromptVersionRepository.append(prompt, restored)
         return restored
 
     @staticmethod

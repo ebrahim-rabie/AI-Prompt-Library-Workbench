@@ -3,8 +3,6 @@ from flask import render_template, request
 from flask_wtf.csrf import CSRFError
 from werkzeug.exceptions import HTTPException
 
-from ..extensions import db
-
 ERROR_TEXT = {
     400: ("Request not accepted", "Something in the request was not valid. Go back and try again."),
     401: ("Sign in required", "Sign in to use this page."),
@@ -26,7 +24,7 @@ def _render_error(code, message=None, headers=None):
     return body, code, headers or []
 
 
-def register_error_handlers(app):
+def register_error_handlers(app, *, on_failure):
     @app.errorhandler(CSRFError)
     def handle_csrf(error):
         return _render_error(400, "The form expired. Reload the page and submit it again.")
@@ -40,7 +38,7 @@ def register_error_handlers(app):
 
     @app.errorhandler(Exception)
     def handle_unexpected(error):
-        db.session.rollback()
+        on_failure()
         if app.debug or app.testing:
             raise error  # show the real traceback while developing and testing
         app.logger.exception("Unhandled error")

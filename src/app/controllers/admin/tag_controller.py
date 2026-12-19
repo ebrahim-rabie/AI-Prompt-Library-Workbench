@@ -4,9 +4,7 @@ Every route is for administrators only: 401 when signed out, 403 for other users
 """
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from ...extensions import db
 from ...middleware.auth import AuthMiddleware
-from ...models import Tag
 from ...models.enums import TagCategory
 from ...models.validators import TAG_NAME_MAX
 from ...services.errors import ValidationError
@@ -68,7 +66,7 @@ def rename_tag(tag_id):
 @tag_bp.route("/<int:tag_id>/delete", methods=["GET", "POST"])
 @AuthMiddleware.require_admin
 def delete_tag(tag_id):
-    tag = db.session.get(Tag, tag_id)
+    tag = TagService.get(tag_id)
     if tag is None:
         abort(404)
     if request.method == "GET":

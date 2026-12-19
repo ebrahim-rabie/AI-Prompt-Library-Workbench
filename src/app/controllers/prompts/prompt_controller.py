@@ -4,12 +4,11 @@ FR-04 to FR-07; Design Figures 5 and 6. The prompt details page is SearchControl
 """
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
-from sqlalchemy.exc import SQLAlchemyError
 
 from ...middleware.auth import AuthMiddleware
 from ...models.enums import PromptStatus, TargetModel, VarType
 from ...models.validators import PLACEHOLDER_RE, extract_variable_names
-from ...services.errors import ValidationError
+from ...services.errors import PersistenceError, ValidationError
 from ...services.prompt_service import MAX_VARIABLES, NOT_A_DRAFT, PromptService
 from ...services.tag_service import TagService
 from ...services.version_service import MAX_CHANGE_NOTE_LENGTH, VersionService
@@ -173,7 +172,7 @@ def publish(prompt_id):
             # The form could not be saved; list the publish problems with the save errors.
             errors = {**VersionService.publish_problems_in_form(values), **exc.errors}
             return _render_editor(draft, values, errors, status=400)
-        except SQLAlchemyError:
+        except PersistenceError:
             return _publish_failed(prompt_id)
 
     try:
@@ -188,7 +187,7 @@ def publish(prompt_id):
         values = _saved_values(draft)
         PromptService.release_lock()
         return _render_editor(draft, values, exc.errors, status=400)
-    except SQLAlchemyError:
+    except PersistenceError:
         return _publish_failed(prompt_id)
 
     flash("Prompt published.", "success")
@@ -200,7 +199,7 @@ def _publish_failed(prompt_id):
     PromptService.release_lock()
     try:
         draft = PromptService.get_prompt(prompt_id)
-    except SQLAlchemyError:
+    except PersistenceError:
         abort(503)  # the database is still unavailable
     if draft is None:
         abort(404)

@@ -3,13 +3,11 @@
 listAll(), add(), rename() and deleteIfUnused() of Figure 3, plus usage_counts()
 for the usage column of the tag table (Design Figure 15).
 """
-from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
-
-from ..extensions import db
-from ..models import Tag, prompt_tags
+from ..models import Tag
 from ..models.enums import TagCategory
 from ..models.validators import validate_tag_name
+from ..repositories.tag_repository import TagRepository
+from ..repositories.transaction import ConstraintViolation, transaction
 from .errors import ValidationError
 
 DUPLICATE_NAME_ERROR = "A tag with this name already exists."
@@ -19,17 +17,18 @@ TAG_IN_USE_ERROR = "Tag in use, rename it instead."
 
 class TagService:
     @staticmethod
+    def get(tag_id):
+        return TagRepository.get(tag_id)
+
+    @staticmethod
     def list_all():
         """Every tag, sorted by name."""
-        return db.session.scalars(db.select(Tag).order_by(Tag.name)).all()
+        return TagRepository.list_all()
 
     @staticmethod
     def usage_counts():
         """Number of prompts (any status) per tag id; unused tags are left out."""
-        rows = db.session.execute(
-            db.select(prompt_tags.c.tag_id, func.count()).group_by(prompt_tags.c.tag_id)
-        ).all()
-        return {tag_id: count for tag_id, count in rows}
+        return TagRepository.usage_counts()
 
     @staticmethod
     def add(name, category):
@@ -45,14 +44,13 @@ class TagService:
             raise ValidationError(errors)
 
         tag = Tag(name=name, category=category)
-        db.session.add(tag)
-        TagService._commit_name()
+        TagService._save(tag)
         return tag
 
     @staticmethod
     def rename(tag_id, new_name):
         """Rename a tag with the same checks as add(). Returns None for an unknown tag."""
-        tag = db.session.get(Tag, tag_id)
+        tag = TagRepository.get(tag_id)
         if tag is None:
             return None
         new_name = (new_name or "").strip()
@@ -61,32 +59,29 @@ class TagService:
             raise ValidationError({"name": name_error})
 
         tag.name = new_name
-        TagService._commit_name()
+        TagService._save(tag)
         return tag
 
     @staticmethod
     def delete_if_unused(tag_id):
         """Delete a tag that no prompt uses. Returns None for an unknown tag, True when deleted."""
-        tag = db.session.get(Tag, tag_id)
+        tag = TagRepository.get(tag_id)
         if tag is None:
             return None
-        in_use = db.session.scalar(
-            db.select(func.count()).select_from(prompt_tags).where(prompt_tags.c.tag_id == tag.id)
-        )
-        if in_use:
+        if TagRepository.in_use(tag.id):
             raise ValidationError({"tag": TAG_IN_USE_ERROR})
 
-        db.session.delete(tag)
-        db.session.commit()
+        with transaction():
+            TagRepository.delete(tag)
         return True
 
     @staticmethod
-    def _commit_name():
+    def _save(tag):
         """Commit a new or changed name; another admin may have saved the same name since the check."""
         try:
-            db.session.commit()
-        except IntegrityError:
-            db.session.rollback()
+            with transaction():
+                TagRepository.add(tag)
+        except ConstraintViolation:
             raise ValidationError({"name": DUPLICATE_NAME_ERROR}) from None
 
     @staticmethod
@@ -95,9 +90,6 @@ class TagService:
         error = validate_tag_name(name)
         if error:
             return error
-        query = db.select(Tag.id).where(func.lower(Tag.name) == name.lower())
-        if ignore_id is not None:
-            query = query.where(Tag.id != ignore_id)
-        if db.session.scalar(query) is not None:
+        if TagRepository.name_taken(name, ignore_id):
             return DUPLICATE_NAME_ERROR
         return None

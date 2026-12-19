@@ -2,6 +2,7 @@
 
 MVC layout (Design 4.1.2):
     models/       Model layer: ORM entities and validation rules
+    repositories/ Model layer: database queries and transactions
     services/     Model layer: business rules used by the controllers
     controllers/  Controller layer: Flask Blueprints in domain sub-packages
                   (auth, prompts, discovery, community, admin)
@@ -68,7 +69,8 @@ def create_app(config_name=None):
     register_blueprints(app)
 
     from .controllers.errors import register_error_handlers
-    register_error_handlers(app)
+    from .repositories.transaction import rollback
+    register_error_handlers(app, on_failure=rollback)
 
     return app
 

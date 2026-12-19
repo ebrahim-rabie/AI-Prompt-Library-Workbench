@@ -1,4 +1,4 @@
-"""Published edits, version history and rollback (FR-08, UC-10)."""
+"""Published edits, version history, rollback and comparison (FR-08, FR-21)."""
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -202,3 +202,58 @@ def test_failed_rollback_leaves_version_history_intact(client, db, make_user, mo
     assert [version.id for version in prompt.versions] == previous_ids
     assert prompt.latest_version().version_number == 2
     assert prompt.latest_version().template_body == _edit_form(prompt)["template_body"]
+
+
+def test_owner_compares_saved_versions_without_modifying_them(client, db, make_user):
+    prompt = _published_prompt(db, make_user("alice"))
+    sign_in(client, "alice")
+    base = f"/prompts/{prompt.id}/versions"
+    assert "Compare versions" not in client.get(base).get_data(as_text=True)
+    assert client.post(f"{base}/new", data=_edit_form(prompt)).status_code == 302
+    history = client.get(base).get_data(as_text=True)
+    assert f'action="{base}/compare"' in history
+    assert 'value="1" selected' in history and 'value="2" selected' in history
+
+    saved = [(v.id, v.template_body) for v in prompt.versions]
+    response = client.get(f"{base}/compare?from=1&to=2")
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert "<del>Summarize</del>" in page and "<ins>Explain</ins>" in page
+    assert "{{topic}}</code> · Changed" in page and "{{audience}}</code> · Added" in page
+    assert "<mark>Subject</mark>" in page and "<mark>New subject</mark>" in page
+    assert "<mark>Long Text</mark>" in page and "<mark>Recursion</mark>" in page
+    reverse = client.get(f"{base}/compare?from=2&to=1").get_data(as_text=True)
+    assert "{{audience}}</code> · Removed" in reverse
+    assert "<del>Explain</del>" in reverse and "<ins>Summarize</ins>" in reverse
+    db.session.expire_all()
+    assert [(v.id, v.template_body) for v in prompt.versions] == saved
+
+
+def test_compare_handles_invalid_choices_and_unpublished_prompts(client, db, make_user):
+    prompt = _published_prompt(db, make_user("alice"))
+    sign_in(client, "alice")
+    base = f"/prompts/{prompt.id}/versions"
+    assert client.post(f"{base}/new", data=_edit_form(prompt)).status_code == 302
+    url = f"{base}/compare"
+    for query in ("", "?from=x&to=2", "?from=1&to=0", "?from=1&to=1"):
+        assert client.get(url + query).status_code == 400
+    assert client.get(f"{url}?from=1&to=99").status_code == 404
+    for status in (PromptStatus.ARCHIVED, PromptStatus.DRAFT, PromptStatus.HIDDEN):
+        prompt.status = status
+        db.session.commit()
+        assert client.get(f"{url}?from=1&to=2").status_code == 404
+
+
+def test_comparison_escapes_saved_text_and_detects_an_identical_rollback(client, db, make_user):
+    prompt = _published_prompt(db, make_user("alice"))
+    sign_in(client, "alice")
+    base = f"/prompts/{prompt.id}/versions"
+    form = {**_edit_form(prompt), "template_body": "<script>alert(1)</script> {{topic}}",
+            "variables[topic][label]": "<img src=x>", "change_note": "<b>Edited</b>"}
+    assert client.post(f"{base}/new", data=form).status_code == 302
+    page = client.get(f"{base}/compare?from=1&to=2").get_data(as_text=True)
+    assert "&lt;script&gt;" in page and "<script>alert(1)" not in page
+    assert "&lt;img src=x&gt;" in page and "&lt;b&gt;Edited&lt;/b&gt;" in page
+    assert client.post(f"{base}/1/rollback", data={"confirm": "yes"}).status_code == 302
+    page = client.get(f"{base}/compare?from=1&to=3").get_data(as_text=True)
+    assert "identical templates and variable settings" in page

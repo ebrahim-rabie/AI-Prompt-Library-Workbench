@@ -1,13 +1,10 @@
 """FollowService - author following, follower counts, profiles, and following feed."""
 
-from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import contains_eager, selectinload
-
-from ..extensions import db
-from ..models import Follow, Prompt, User
-from ..models.enums import AccountStatus, PromptStatus
-from ..utils import paginate_query
+from ..models import Follow
+from ..repositories.follow_repository import FollowRepository
+from ..repositories.prompt_repository import PromptRepository
+from ..repositories.transaction import ConstraintViolation, transaction
+from ..repositories.user_repository import UserRepository
 from .errors import AuthorNotAvailable, ForbiddenActionError
 from .search_service import SearchService
 
@@ -20,7 +17,7 @@ class FollowService:
     @staticmethod
     def get_author_by_id(author_id, *, allow_suspended=False):
         """Return the User for ``author_id`` or raise AuthorNotAvailable."""
-        author = db.session.get(User, author_id)
+        author = UserRepository.get(author_id)
         if author is None or (not allow_suspended and author.is_suspended):
             raise AuthorNotAvailable()
         return author
@@ -31,7 +28,7 @@ class FollowService:
         cleaned = (username or "").strip().lower()
         if not cleaned:
             return None
-        author = User.query.filter(func.lower(User.username) == cleaned).first()
+        author = UserRepository.by_username(cleaned)
         if author is None or author.is_suspended:
             return None
         return author
@@ -41,30 +38,17 @@ class FollowService:
         """Return True when ``follower`` currently follows ``author_id``."""
         if follower is None or follower.id == author_id:
             return False
-        return (
-            Follow.query.filter_by(follower_id=follower.id, author_id=author_id).first()
-            is not None
-        )
+        return FollowRepository.find(follower.id, author_id) is not None
 
     @staticmethod
     def follower_count(author_id):
         """Count active followers for ``author_id``."""
-        return (
-            Follow.query
-            .join(User, Follow.follower_id == User.id)
-            .filter(Follow.author_id == author_id, User.status == AccountStatus.ACTIVE)
-            .count()
-        )
+        return FollowRepository.follower_count(author_id)
 
     @staticmethod
     def following_count(user_id):
         """Count active authors followed by ``user_id``."""
-        return (
-            Follow.query
-            .join(User, Follow.author_id == User.id)
-            .filter(Follow.follower_id == user_id, User.status == AccountStatus.ACTIVE)
-            .count()
-        )
+        return FollowRepository.following_count(user_id)
 
     @staticmethod
     def follow_author(follower, author_id):
@@ -77,16 +61,15 @@ class FollowService:
         if follower.id == author.id:
             raise ForbiddenActionError("You cannot follow yourself.")
 
-        existing = Follow.query.filter_by(follower_id=follower.id, author_id=author.id).first()
+        existing = FollowRepository.find(follower.id, author.id)
         if existing is not None:
             return author, False
 
         link = Follow(follower_id=follower.id, author_id=author.id)
-        db.session.add(link)
         try:
-            db.session.commit()
-        except IntegrityError:
-            db.session.rollback()
+            with transaction():
+                FollowRepository.add(link)
+        except ConstraintViolation:
             return author, False
         return author, True
 
@@ -101,12 +84,12 @@ class FollowService:
         if follower.id == author.id:
             raise ForbiddenActionError("You cannot unfollow yourself.")
 
-        existing = Follow.query.filter_by(follower_id=follower.id, author_id=author.id).first()
+        existing = FollowRepository.find(follower.id, author.id)
         if existing is None:
             return author, False
 
-        db.session.delete(existing)
-        db.session.commit()
+        with transaction():
+            FollowRepository.delete(existing)
         return author, True
 
     @staticmethod
@@ -114,30 +97,14 @@ class FollowService:
         """Return active authors followed by ``follower``, ordered alphabetically."""
         if follower is None:
             return []
-        return (
-            User.query
-            .join(Follow, Follow.author_id == User.id)
-            .filter(Follow.follower_id == follower.id, User.status == AccountStatus.ACTIVE)
-            .order_by(func.lower(User.display_name).asc(), User.id.asc())
-            .all()
-        )
+        return FollowRepository.followed_authors(follower.id)
 
     @staticmethod
     def get_following_feed(follower, *, page=1, per_page=DEFAULT_PER_PAGE):
         """Return paginated published prompts by active authors that ``follower`` follows."""
-        query = (
-            Prompt.query
-            .join(Prompt.owner)
-            .join(Follow, Follow.author_id == Prompt.owner_id)
-            .filter(
-                Follow.follower_id == follower.id,
-                Prompt.status == PromptStatus.PUBLISHED,
-                User.status == AccountStatus.ACTIVE,
-            )
-            .options(contains_eager(Prompt.owner), selectinload(Prompt.tags))
-            .order_by(Prompt.created_at.desc(), Prompt.id.desc())
+        return PromptRepository.public_page(
+            follower_id=follower.id, page=page, per_page=per_page, default_per_page=FollowService.DEFAULT_PER_PAGE
         )
-        return paginate_query(query, page=page, per_page=per_page, default_per_page=FollowService.DEFAULT_PER_PAGE)
 
     @staticmethod
     def get_author_profile(username, *, viewer=None, page=1, per_page=DEFAULT_PER_PAGE):
@@ -146,17 +113,8 @@ class FollowService:
         if author is None:
             return None
 
-        prompts_query = (
-            Prompt.query
-            .filter(
-                Prompt.owner_id == author.id,
-                Prompt.status == PromptStatus.PUBLISHED,
-            )
-            .options(selectinload(Prompt.owner), selectinload(Prompt.tags))
-            .order_by(Prompt.created_at.desc(), Prompt.id.desc())
-        )
-        prompts_page = paginate_query(
-            prompts_query, page=page, per_page=per_page, default_per_page=FollowService.DEFAULT_PER_PAGE
+        prompts_page = PromptRepository.public_page(
+            author_id=author.id, page=page, per_page=per_page, default_per_page=FollowService.DEFAULT_PER_PAGE
         )
         return {
             "author": author,

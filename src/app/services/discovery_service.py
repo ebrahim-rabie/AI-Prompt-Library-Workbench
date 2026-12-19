@@ -1,11 +1,9 @@
 """DiscoveryService - Trending & Recommended prompt discovery (Bonus FR-23)."""
 
-from sqlalchemy.orm import contains_eager, selectinload
-
-from ..extensions import db
-from ..models import Collection, Prompt, Rating, User, collection_prompts
-from ..models.enums import AccountStatus, PromptStatus
 from ..patterns.strategies import DEFAULT_DISCOVERY_REGISTRY
+from ..repositories.collection_repository import CollectionRepository
+from ..repositories.prompt_repository import PromptRepository
+from ..repositories.rating_repository import RatingRepository
 from .search_service import SearchService
 
 
@@ -18,37 +16,15 @@ class DiscoveryService:
         if user is None:
             return None
 
-        saved_ids = set(
-            db.session.scalars(
-                db.select(collection_prompts.c.prompt_id)
-                .join(Collection, Collection.id == collection_prompts.c.collection_id)
-                .where(Collection.user_id == user.id)
-            ).all()
-        )
-        highly_rated_ids = set(
-            db.session.scalars(
-                db.select(Rating.prompt_id).where(Rating.user_id == user.id, Rating.value >= 4)
-            ).all()
-        )
-        forked_origin_ids = set(
-            db.session.scalars(
-                db.select(Prompt.original_prompt_id).where(
-                    Prompt.owner_id == user.id,
-                    Prompt.original_prompt_id.is_not(None),
-                )
-            ).all()
-        )
+        saved_ids = CollectionRepository.saved_prompt_ids(user.id)
+        highly_rated_ids = RatingRepository.prompt_ids_at_least(user.id, 4)
+        forked_origin_ids = PromptRepository.forked_origin_ids(user.id)
 
         affinity_ids = saved_ids | highly_rated_ids | forked_origin_ids
         preferred_tag_ids = set()
         preferred_models = set()
         if affinity_ids:
-            affinity_prompts = db.session.scalars(
-                db.select(Prompt)
-                .where(Prompt.id.in_(affinity_ids))
-                .options(selectinload(Prompt.tags))
-            ).all()
-            for item in affinity_prompts:
+            for item in PromptRepository.with_tags(affinity_ids):
                 if item.target_model:
                     preferred_models.add(item.target_model)
                 for tag in item.tags:
@@ -71,16 +47,7 @@ class DiscoveryService:
     ):
         """Rank published prompts from active authors using the selected DiscoveryRankingStrategy."""
         strategy = registry.get(mode)
-        prompts = (
-            Prompt.query
-            .join(Prompt.owner)
-            .filter(
-                Prompt.status == PromptStatus.PUBLISHED,
-                User.status == AccountStatus.ACTIVE,
-            )
-            .options(contains_eager(Prompt.owner), selectinload(Prompt.tags))
-            .all()
-        )
+        prompts = PromptRepository.all_public()
         rating_counts = SearchService.rating_counts_for(prompts)
         signals = DiscoveryService._collect_user_signals(user) if strategy.key == "recommended" else None
         ranked, is_personalized = strategy.rank(

@@ -3,16 +3,16 @@
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
-from ..middleware.auth import AuthMiddleware
-from ..models.enums import PromptStatus
-from ..services.collection_service import (
+from ...middleware.auth import AuthMiddleware
+from ...models.enums import PromptStatus
+from ...services.collection_service import (
     MAX_COLLECTION_DESCRIPTION_LENGTH,
     MAX_COLLECTION_NAME_LENGTH,
     CollectionService,
 )
-from ..services.errors import ValidationError
-from ..services.prompt_service import PromptService
-from . import PROMPT_URL
+from ...services.errors import ValidationError
+from ...services.prompt_service import PromptService
+from .. import PROMPT_URL
 
 collection_bp = Blueprint("collections", __name__, url_prefix="/collections")
 MAX_COLLECTION_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
@@ -29,7 +29,7 @@ def _owned_collection(collection_id):
 
 def _render_index(values=None, errors=None, status=200):
     return render_template(
-        "collections/index.html",
+        "community/collections/index.html",
         collections=CollectionService.list_collections(g.user),
         values=values or {},
         errors=errors or {},
@@ -41,7 +41,7 @@ def _render_index(values=None, errors=None, status=200):
 def _render_detail(collection, name, errors=None, status=200):
     saved_prompts = CollectionService.list_saved_prompts(collection)
     return render_template(
-        "collections/detail.html",
+        "community/collections/detail.html",
         collection=collection,
         saved_prompts=saved_prompts,
         name=name,
@@ -106,7 +106,7 @@ def delete(collection_id):
     if collection.is_default:
         abort(403)
     if request.method != "POST":
-        return render_template("collections/confirm_delete.html", collection=collection)
+        return render_template("community/collections/confirm_delete.html", collection=collection)
     if request.form.get("confirm") != "yes":
         abort(400)
 

@@ -4,12 +4,12 @@ Covers FR-09, FR-10, FR-11 (Design Figure 7).
 """
 from flask import Blueprint, g, render_template, request
 
-from ..models.enums import PromptStatus, ReportReason, TargetModel
-from ..services.collection_service import CollectionService
-from ..services.errors import PromptNotAvailable
-from ..services.feedback_service import FeedbackService
-from ..services.report_service import ReportService
-from ..services.search_service import (
+from ...models.enums import PromptStatus, ReportReason, TargetModel
+from ...services.collection_service import CollectionService
+from ...services.errors import PromptNotAvailable
+from ...services.feedback_service import FeedbackService
+from ...services.report_service import ReportService
+from ...services.search_service import (
     MIN_RATING_OPTIONS,
     SORT_NEWEST,
     SORT_OPTIONS,
@@ -19,9 +19,9 @@ from ..services.search_service import (
     normalize_tag_ids,
     normalize_target_model,
 )
-from ..services.tag_service import TagService
-from ..services.workbench_service import WorkbenchService
-from . import PROMPT_URL
+from ...services.tag_service import TagService
+from ...services.workbench_service import WorkbenchService
+from .. import PROMPT_URL
 
 search_bp = Blueprint("search", __name__)
 
@@ -49,7 +49,7 @@ def render_prompt_details(
     except PromptNotAvailable:
         details = None
     if details is None:
-        return render_template("prompt_detail.html", unavailable=True), 404
+        return render_template("discovery/prompt_detail.html", unavailable=True), 404
 
     prompt = details["prompt"]
     version = details["version"]
@@ -67,7 +67,7 @@ def render_prompt_details(
         reported_targets = ReportService.get_user_reported_targets(viewer, prompt.id, review_ids)
 
     return render_template(
-        "prompt_detail.html",
+        "discovery/prompt_detail.html",
         unavailable=False,
         workbench_inputs=workbench_inputs,
         collections=collections,
@@ -136,7 +136,7 @@ def search():
     )
 
     return render_template(
-        "search.html",
+        "discovery/search.html",
         query=keyword,
         search_results=search_results,
         rating_counts=rating_counts,

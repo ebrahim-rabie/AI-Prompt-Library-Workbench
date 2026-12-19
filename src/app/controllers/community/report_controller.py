@@ -1,18 +1,18 @@
 """Routes for reporting prompts and reviews."""
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
-from ..middleware.auth import AuthMiddleware
-from ..services.errors import ForbiddenActionError, PromptNotAvailable, ValidationError
-from ..services.feedback_service import FeedbackService
-from ..services.report_service import ReportService
-from . import PROMPT_URL, REVIEW_URL
-from .search_controller import render_prompt_details
+from ...middleware.auth import AuthMiddleware
+from ...services.errors import ForbiddenActionError, PromptNotAvailable, ValidationError
+from ...services.feedback_service import FeedbackService
+from ...services.report_service import ReportService
+from .. import PROMPT_URL, REVIEW_URL
+from ..discovery.search_controller import render_prompt_details
 
 report_bp = Blueprint("reports", __name__)
 
 
 def _unavailable():
-    return render_template("prompt_detail.html", unavailable=True), 404
+    return render_template("discovery/prompt_detail.html", unavailable=True), 404
 
 
 @report_bp.post(f"{PROMPT_URL}/report")

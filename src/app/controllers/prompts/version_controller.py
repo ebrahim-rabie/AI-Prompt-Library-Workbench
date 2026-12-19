@@ -3,11 +3,11 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
-from ..middleware.auth import AuthMiddleware
-from ..models.enums import PromptStatus
-from ..services.errors import ValidationError
-from ..services.version_service import VersionService
-from . import PROMPT_URL
+from ...middleware.auth import AuthMiddleware
+from ...models.enums import PromptStatus
+from ...services.errors import ValidationError
+from ...services.version_service import VersionService
+from .. import PROMPT_URL
 from .prompt_controller import _owned_prompt, _read_form, _render_editor, _saved_values
 
 version_bp = Blueprint("versions", __name__)

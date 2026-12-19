@@ -48,7 +48,7 @@
         {% endif %}
       </section>
       {% if workbench_inputs is not none %}
-        {% include "partials/_workbench.html" %}
+        {% include "prompts/_workbench.html" %}
       {% endif %}
     </div>
     {% if prompt.original_prompt_id %}
@@ -68,7 +68,7 @@
         <button class="btn btn--secondary" type="submit">Add to Collection</button>
       </form>
     {% endif %}
-    {% include "partials/_fork_button.html" %}
+    {% include "prompts/_fork_button.html" %}
     {% if is_owner and prompt.status == 'Draft' %}
       <div class="actions">
         <a class="btn btn--secondary" href="{{ url_for('prompts.save_draft', prompt_id=prompt.id) }}">Edit draft</a>
@@ -84,10 +84,10 @@
       </div>
     {% endif %}
     {% if prompt.status == 'Published' %}
-      {% include "partials/_prompt_report.html" %}
-      {% include "partials/_rating.html" %}
+      {% include "community/_prompt_report.html" %}
+      {% include "community/_rating.html" %}
     {% endif %}
-    {% include "partials/_reviews.html" %}
+    {% include "community/_reviews.html" %}
   </article>
 {% endif %}
 {% endblock %}

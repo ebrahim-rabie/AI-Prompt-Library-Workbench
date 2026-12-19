@@ -2,10 +2,10 @@
 
 from flask import Blueprint, abort, g, jsonify, request
 
-from ..middleware.auth import AuthMiddleware
-from ..services.errors import PromptNotAvailable, ValidationError
-from ..services.workbench_preset_service import PresetOwnershipError, WorkbenchPresetService
-from . import MAX_PROMPT_ID, PROMPT_URL
+from ...middleware.auth import AuthMiddleware
+from ...services.errors import PromptNotAvailable, ValidationError
+from ...services.workbench_preset_service import PresetOwnershipError, WorkbenchPresetService
+from .. import MAX_PROMPT_ID, PROMPT_URL
 
 workbench_preset_bp = Blueprint("workbench_presets", __name__)
 PRESET_ID_URL = f"{PROMPT_URL}/workbench/presets/<int(min=1, max={MAX_PROMPT_ID}):preset_id>"

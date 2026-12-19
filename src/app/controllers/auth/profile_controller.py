@@ -1,9 +1,9 @@
 """ProfileController - viewProfile(), updateProfile(), changePassword() (Design Figure 3; FR-03; UC-03)."""
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
-from ..middleware.auth import AuthMiddleware
-from ..services.auth_service import AuthService
-from ..services.errors import ValidationError
+from ...middleware.auth import AuthMiddleware
+from ...services.auth_service import AuthService
+from ...services.errors import ValidationError
 
 profile_bp = Blueprint("profile", __name__, url_prefix="/profile")
 
@@ -12,7 +12,7 @@ def _render(profile_values=None, profile_errors=None, password_errors=None, stat
     user = g.user
     values = profile_values or {"display_name": user.display_name, "bio": user.bio or ""}
     return render_template(
-        "profile.html",
+        "auth/profile.html",
         values=values,
         profile_errors=profile_errors or {},
         password_errors=password_errors or {},

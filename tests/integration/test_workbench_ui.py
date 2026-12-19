@@ -22,7 +22,7 @@ def test_workbench_partial_renders_latest_version_fields_and_safe_dom_hooks(app,
     db.session.commit()
 
     with app.test_request_context("/"):
-        markup = render_template("partials/_workbench.html", prompt=prompt, version=version,
+        markup = render_template("prompts/_workbench.html", prompt=prompt, version=version,
                                  workbench_inputs=WorkbenchService.build_inputs(version))
 
     script_response = client.get("/static/js/workbench.js")

@@ -8,8 +8,8 @@ import io
 
 from flask import Blueprint, jsonify, request, send_file
 
-from ..services.workbench_service import WorkbenchService, WorkbenchValidationError
-from . import PROMPT_URL
+from ...services.workbench_service import WorkbenchService, WorkbenchValidationError
+from .. import PROMPT_URL
 
 workbench_bp = Blueprint("workbench", __name__)
 

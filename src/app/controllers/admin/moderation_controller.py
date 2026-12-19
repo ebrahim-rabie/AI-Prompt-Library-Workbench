@@ -4,10 +4,10 @@ Every route is for administrators only: 401 when signed out, 403 for other users
 """
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
-from ..middleware.auth import AuthMiddleware
-from ..models.enums import ActionType
-from ..services.errors import ValidationError
-from ..services.moderation_service import NOTE_MAX, ModerationService
+from ...middleware.auth import AuthMiddleware
+from ...models.enums import ActionType
+from ...services.errors import ValidationError
+from ...services.moderation_service import NOTE_MAX, ModerationService
 
 moderation_bp = Blueprint("moderation", __name__, url_prefix="/admin/reports")
 

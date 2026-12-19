@@ -2,10 +2,10 @@
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, url_for
 
-from ..middleware.auth import AuthMiddleware
-from ..services.errors import PromptNotAvailable
-from ..services.fork_service import ForkNotAllowed, ForkService
-from . import PROMPT_URL
+from ...middleware.auth import AuthMiddleware
+from ...services.errors import PromptNotAvailable
+from ...services.fork_service import ForkNotAllowed, ForkService
+from .. import PROMPT_URL
 
 fork_bp = Blueprint("forks", __name__)
 
@@ -16,7 +16,7 @@ def fork_prompt(prompt_id):
     """Create a Draft fork owned by the signed-in user and open the draft editor."""
     source = ForkService.get_source_prompt(prompt_id)
     if source is None:
-        return render_template("prompt_detail.html", unavailable=True), 404
+        return render_template("discovery/prompt_detail.html", unavailable=True), 404
     if not AuthMiddleware.not_owner(source.owner_id):
         abort(403)
 
@@ -26,7 +26,7 @@ def fork_prompt(prompt_id):
         abort(403)
     except PromptNotAvailable:
         flash("This prompt is no longer available to fork.", "error")
-        return render_template("prompt_detail.html", unavailable=True), 404
+        return render_template("discovery/prompt_detail.html", unavailable=True), 404
 
     flash("Prompt forked to your drafts.", "success")
     return redirect(url_for("prompts.save_draft", prompt_id=forked.id))

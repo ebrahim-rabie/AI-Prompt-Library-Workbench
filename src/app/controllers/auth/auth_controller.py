@@ -3,9 +3,9 @@ from urllib.parse import urlsplit
 
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
-from ..middleware.auth import AuthMiddleware
-from ..services.auth_service import AuthService
-from ..services.errors import AuthenticationError, ValidationError
+from ...middleware.auth import AuthMiddleware
+from ...services.auth_service import AuthService
+from ...services.errors import AuthenticationError, ValidationError
 
 auth_bp = Blueprint("auth", __name__)
 

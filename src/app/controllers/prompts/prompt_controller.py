@@ -6,14 +6,14 @@ FR-04 to FR-07; Design Figures 5 and 6. The prompt details page is SearchControl
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
-from ..middleware.auth import AuthMiddleware
-from ..models.enums import PromptStatus, TargetModel, VarType
-from ..models.validators import PLACEHOLDER_RE, extract_variable_names
-from ..services.errors import ValidationError
-from ..services.prompt_service import MAX_VARIABLES, NOT_A_DRAFT, PromptService
-from ..services.tag_service import TagService
-from ..services.version_service import MAX_CHANGE_NOTE_LENGTH, VersionService
-from . import PROMPT_URL
+from ...middleware.auth import AuthMiddleware
+from ...models.enums import PromptStatus, TargetModel, VarType
+from ...models.validators import PLACEHOLDER_RE, extract_variable_names
+from ...services.errors import ValidationError
+from ...services.prompt_service import MAX_VARIABLES, NOT_A_DRAFT, PromptService
+from ...services.tag_service import TagService
+from ...services.version_service import MAX_CHANGE_NOTE_LENGTH, VersionService
+from .. import PROMPT_URL
 
 prompt_bp = Blueprint("prompts", __name__)
 MY_PROMPTS_TABS = {
@@ -85,7 +85,7 @@ def _render_editor(draft=None, values=None, errors=None, status=200, *, version_
     variable_names = extract_variable_names(values.get("template_body", ""))[:MAX_VARIABLES]
     heading = "Edit Published Prompt" if version_prompt is not None else ("Edit Draft" if draft else "New Prompt")
     return render_template(
-        "editor.html",
+        "prompts/editor.html",
         heading=heading,
         draft=draft,
         version_prompt=version_prompt,

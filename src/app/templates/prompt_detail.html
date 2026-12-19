@@ -83,19 +83,11 @@
         <a class="btn btn--secondary" href="{{ url_for('versions.history', prompt_id=prompt.id) }}">Version History</a>
       </div>
     {% endif %}
-    <section aria-labelledby="reviews-heading">
-      <h2 id="reviews-heading">Reviews</h2>
-      {% if reviews %}
-        {% for review in reviews %}
-          <article class="review">
-            <p>{{ review.comment }}</p>
-            <p class="field__hint">{{ review.user.display_name }} · {{ review.created_at.strftime('%b %d, %Y') }}</p>
-          </article>
-        {% endfor %}
-      {% else %}
-        <p>No reviews yet.</p>
-      {% endif %}
-    </section>
+    {% if prompt.status == 'Published' %}
+      {% include "partials/_prompt_report.html" %}
+      {% include "partials/_rating.html" %}
+    {% endif %}
+    {% include "partials/_reviews.html" %}
   </article>
 {% endif %}
 {% endblock %}

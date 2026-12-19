@@ -1,0 +1,121 @@
+{% from "partials/_forms.html" import csrf_field, textarea %}
+<section class="feedback-block reviews-section" aria-labelledby="reviews-heading">
+  <h2 id="reviews-heading">Reviews</h2>
+
+  {% if prompt.status == 'Published' %}
+    {% if current_user and not is_owner %}
+      {% if not user_review %}
+        <form class="review-form" method="post" action="{{ url_for('feedback.create_review', prompt_id=prompt.id) }}" novalidate>
+          {{ csrf_field() }}
+          {{ textarea("comment", "Write a review", review_form_value, review_form_error,
+                      hint="10 to 1,000 characters.", rows=3, maxlength=1000) }}
+          <button type="submit" class="btn btn--primary">Post review</button>
+        </form>
+      {% elif user_review.status != 'Visible' %}
+        <p class="field__hint">Your review on this prompt was hidden by moderation.</p>
+        {% if review_form_error %}
+          <p class="field__error" role="alert">{{ review_form_error }}</p>
+        {% endif %}
+      {% else %}
+        <p class="field__hint">You have reviewed this prompt. You can edit or delete your review below.</p>
+        {% if review_form_error %}
+          <p class="field__error" role="alert">{{ review_form_error }}</p>
+        {% endif %}
+      {% endif %}
+    {% elif is_owner %}
+      <p class="field__hint">Authors cannot review their own prompts.</p>
+    {% else %}
+      <p class="field__hint">
+        <a href="{{ url_for('auth.login', next=url_for('search.view_details', prompt_id=prompt.id)) }}">Sign in</a>
+        to write a review.
+      </p>
+    {% endif %}
+  {% endif %}
+
+  {% if reviews %}
+    <div class="reviews-list">
+      {% for review in reviews %}
+        {% set is_review_owner = current_user and current_user.id == review.user_id %}
+        {% set is_editing = is_review_owner and editing_review_id == review.id %}
+        <article class="review" id="review-{{ review.id }}">
+          <p class="review__comment">{{ review.comment }}</p>
+          <div class="review__meta">
+            <p class="field__hint">
+              {{ review.user.display_name }} · {{ review.created_at.strftime('%b %d, %Y') }}
+              {% if review.updated_at %}<span>· Edited</span>{% endif %}
+            </p>
+            {% if is_review_owner %}
+              <div class="review__actions">
+                <a class="btn btn--secondary btn--sm" href="{{ url_for('feedback.edit_review', review_id=review.id) }}#review-{{ review.id }}">Edit</a>
+                <form class="inline-form" method="post" action="{{ url_for('feedback.delete_review', review_id=review.id) }}">
+                  {{ csrf_field() }}
+                  <button type="submit" class="btn btn--ghost btn--sm">Delete</button>
+                </form>
+              </div>
+            {% elif prompt.status == 'Published' and current_user %}
+              <div class="review__actions">
+                {% if review.id in reported_review_ids and report_review_id != review.id %}
+                  <span class="field__hint report-badge">Reported</span>
+                {% else %}
+                  <details class="report-disclosure report-disclosure--inline"{% if report_review_id == review.id %} open{% endif %}>
+                    <summary class="btn btn--ghost btn--sm">Report review</summary>
+                    <form class="report-form" method="post" action="{{ url_for('reports.report_review', review_id=review.id) }}" novalidate>
+                      {{ csrf_field() }}
+                      {% if report_review_id == review.id and report_review_errors.get('report') %}
+                        <p class="field__error" role="alert">{{ report_review_errors.get('report') }}</p>
+                      {% endif %}
+                      <div class="field{% if report_review_id == review.id and report_review_errors.get('reason') %} field--invalid{% endif %}">
+                        <label for="report-review-{{ review.id }}-reason">Reason</label>
+                        <select id="report-review-{{ review.id }}-reason" name="reason"
+                                {% if report_review_id == review.id and report_review_errors.get('reason') %}aria-invalid="true" aria-describedby="report-review-{{ review.id }}-reason-error"{% endif %}>
+                          <option value="">Choose a reason</option>
+                          {% for option in report_reasons %}
+                            <option value="{{ option }}"{% if report_review_id == review.id and report_review_values.get('reason') == option %} selected{% endif %}>{{ option }}</option>
+                          {% endfor %}
+                        </select>
+                        {% if report_review_id == review.id and report_review_errors.get('reason') %}
+                          <p class="field__error" id="report-review-{{ review.id }}-reason-error">{{ report_review_errors.get('reason') }}</p>
+                        {% endif %}
+                      </div>
+                      <div class="field{% if report_review_id == review.id and report_review_errors.get('details') %} field--invalid{% endif %}">
+                        <label for="report-review-{{ review.id }}-details">Details (optional)</label>
+                        <textarea id="report-review-{{ review.id }}-details" name="details" rows="2" maxlength="300"
+                                  {% if report_review_id == review.id and report_review_errors.get('details') %}aria-invalid="true" aria-describedby="report-review-{{ review.id }}-details-error"{% endif %}>{{ report_review_values.get('details', '') if report_review_id == review.id else '' }}</textarea>
+                        <p class="field__hint">Up to 300 characters.</p>
+                        {% if report_review_id == review.id and report_review_errors.get('details') %}
+                          <p class="field__error" id="report-review-{{ review.id }}-details-error">{{ report_review_errors.get('details') }}</p>
+                        {% endif %}
+                      </div>
+                      <button type="submit" class="btn btn--danger btn--sm">Submit report</button>
+                    </form>
+                  </details>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+
+          {% if is_editing %}
+            <form class="review-edit-form" method="post" action="{{ url_for('feedback.edit_review', review_id=review.id) }}" novalidate>
+              {{ csrf_field() }}
+              <div class="field{% if edit_review_error %} field--invalid{% endif %}">
+                <label for="edit-review-{{ review.id }}">Edit your review</label>
+                <textarea id="edit-review-{{ review.id }}" name="comment" rows="3" maxlength="1000"
+                          {% if edit_review_error %}aria-invalid="true" aria-describedby="edit-review-{{ review.id }}-error"{% endif %}>{{ edit_review_value if edit_review_value is not none else review.comment }}</textarea>
+                <p class="field__hint">10 to 1,000 characters.</p>
+                {% if edit_review_error %}
+                  <p class="field__error" id="edit-review-{{ review.id }}-error">{{ edit_review_error }}</p>
+                {% endif %}
+              </div>
+              <div class="actions">
+                <button type="submit" class="btn btn--primary btn--sm">Save changes</button>
+                <a class="btn btn--secondary btn--sm" href="{{ url_for('search.view_details', prompt_id=prompt.id) }}#review-{{ review.id }}">Cancel</a>
+              </div>
+            </form>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>No reviews yet.</p>
+  {% endif %}
+</section>

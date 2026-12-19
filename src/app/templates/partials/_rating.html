@@ -1,0 +1,47 @@
+{% from "partials/_forms.html" import csrf_field %}
+<section class="feedback-block rating-section" aria-labelledby="rating-heading">
+  <div class="rating-section__header">
+    <h2 id="rating-heading">Your rating</h2>
+    {% if user_rating %}
+      <p class="field__hint">You rated this prompt {{ user_rating.value }} / 5. Select another score to change it.</p>
+    {% endif %}
+  </div>
+
+  {% if current_user and not is_owner %}
+    <form class="rating-form" method="post" action="{{ url_for('feedback.rate', prompt_id=prompt.id) }}">
+      {{ csrf_field() }}
+      <fieldset class="rating-stars">
+        <legend class="visually-hidden">Rate {{ prompt.title }} from 1 to 5 stars</legend>
+        {% for stars in range(1, 6) %}
+          <button type="submit"
+                  name="value"
+                  value="{{ stars }}"
+                  class="btn btn--secondary rating-star{% if user_rating and user_rating.value == stars %} rating-star--active{% endif %}"
+                  aria-label="Rate {{ stars }} {{ 'star' if stars == 1 else 'stars' }}"
+                  aria-pressed="{{ 'true' if user_rating and user_rating.value == stars else 'false' }}">
+            <span aria-hidden="true">{{ '★' * stars }}</span>
+            <span>{{ stars }}</span>
+          </button>
+        {% endfor %}
+      </fieldset>
+      {% if rating_error %}
+        <p class="field__error" role="alert">{{ rating_error }}</p>
+      {% endif %}
+    </form>
+  {% elif is_owner %}
+    <div class="rating-stars" aria-label="Rating controls disabled for prompt owner">
+      {% for stars in range(1, 6) %}
+        <button type="button" class="btn btn--secondary rating-star" disabled>
+          <span aria-hidden="true">{{ '★' * stars }}</span>
+          <span>{{ stars }}</span>
+        </button>
+      {% endfor %}
+    </div>
+    <p class="field__hint">You cannot rate your own prompt.</p>
+  {% else %}
+    <p class="field__hint">
+      <a href="{{ url_for('auth.login', next=url_for('search.view_details', prompt_id=prompt.id)) }}">Sign in</a>
+      to rate this prompt.
+    </p>
+  {% endif %}
+</section>

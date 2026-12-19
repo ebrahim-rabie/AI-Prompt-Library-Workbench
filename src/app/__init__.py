@@ -73,10 +73,12 @@ def create_app(config_name=None):
 
 def _register_blueprints(app):
     from .controllers.auth_controller import auth_bp
+    from .controllers.feedback_controller import feedback_bp
     from .controllers.collection_controller import collection_bp
     from .controllers.page_controller import page_bp
     from .controllers.search_controller import search_bp
     from .controllers.profile_controller import profile_bp
+    from .controllers.report_controller import report_bp
     from .controllers.workbench_controller import workbench_bp
     from .controllers.prompt_controller import prompt_bp
     from .controllers.version_controller import version_bp
@@ -90,6 +92,9 @@ def _register_blueprints(app):
     app.register_blueprint(profile_bp)
     app.register_blueprint(workbench_bp)
     app.register_blueprint(prompt_bp)
+    app.register_blueprint(feedback_bp)
+    app.register_blueprint(report_bp)
+    # Phase 5 adds the Blueprints for versions, collections and admin here.
     app.register_blueprint(version_bp)
     app.register_blueprint(collection_bp)
     app.register_blueprint(fork_bp)

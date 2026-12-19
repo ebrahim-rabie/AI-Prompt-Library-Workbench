@@ -48,6 +48,12 @@ ACCESS = {
     "/prompts/<prompt_id>/versions/<version_number>": OWNER,
     "/prompts/<prompt_id>/versions/<version_number>/rollback": OWNER,
     "/prompts/<prompt_id>/fork": NOT_OWNER,
+    "/prompts/<prompt_id>/rate": NOT_OWNER,
+    "/prompts/<prompt_id>/reviews": NOT_OWNER,
+    "/prompts/<prompt_id>/report": NOT_OWNER,
+    "/reviews/<review_id>/edit": OWNER,
+    "/reviews/<review_id>/delete": OWNER,
+    "/reviews/<review_id>/report": NOT_OWNER,
     "/collections": MEMBER,
     "/collections/<collection_id>": OWNER,
     "/collections/<collection_id>/rename": OWNER,
@@ -96,12 +102,14 @@ def world(db, make_user):
     tag = Tag(name="Writing", category=TagCategory.TASK)
     db.session.add_all([draft, published, collection, tag])
     db.session.commit()
+    review = Review(user_id=alice.id, prompt_id=published.id, comment="Helpful prompt.")
     report = Report(reporter_id=bob.id, target_prompt_id=published.id, reason=ReportReason.SPAM)
-    db.session.add(report)
+    db.session.add_all([review, report])
     db.session.commit()
     return {"alice": alice, "bob": bob, "draft": draft, "published": published,
             "ids": {"prompt_id": draft.id, "tag_id": tag.id, "report_id": report.id,
-                    "collection_id": collection.id, "version_number": published.versions[0].version_number,
+                    "review_id": review.id, "collection_id": collection.id,
+                    "version_number": published.versions[0].version_number,
                     "export_format": "txt", "filename": "css/main.css"}}
 
 

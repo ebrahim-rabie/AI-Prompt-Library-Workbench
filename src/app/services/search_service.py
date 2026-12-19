@@ -173,6 +173,8 @@ class SearchService:
         prompt = db.session.get(Prompt, prompt_id)
         if prompt is None:
             return None
+        if prompt.owner is not None and prompt.owner.is_suspended:
+            raise PromptNotAvailable()
         is_owner = viewer is not None and viewer.id == prompt.owner_id
         owner_suspended = prompt.owner is not None and prompt.owner.status != AccountStatus.ACTIVE
         if (prompt.status != PromptStatus.PUBLISHED or owner_suspended) and not is_owner:
@@ -180,7 +182,7 @@ class SearchService:
 
         reviews = (
             Review.query.filter_by(prompt_id=prompt.id, status=ReviewStatus.VISIBLE)
-            .order_by(Review.created_at.desc())
+            .order_by(Review.created_at.desc(), Review.id.desc())
             .all()
         )
         return {

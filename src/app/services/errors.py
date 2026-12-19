@@ -19,3 +19,19 @@ class AuthenticationError(Exception):
 
 class PromptNotAvailable(Exception):
     """The prompt exists but this viewer may not see it (archived, hidden or a draft of someone else)."""
+
+
+class ForbiddenActionError(Exception):
+    """Action is forbidden for this user."""
+
+    def __init__(self, message="You are not allowed to perform this action."):
+        super().__init__(message)
+        self.message = message
+
+
+class AlreadyReportedError(ValidationError):
+    """Item was already reported by this user."""
+
+    def __init__(self, message="You have already reported this item."):
+        super().__init__({"report": message})
+        self.message = message

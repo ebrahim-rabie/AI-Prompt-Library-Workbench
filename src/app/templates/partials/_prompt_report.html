@@ -1,0 +1,41 @@
+{% from "partials/_forms.html" import csrf_field %}
+{% if prompt.status == 'Published' and current_user and not is_owner %}
+  <div class="prompt-report">
+    {% if reported_prompt and not report_prompt_errors %}
+      <p class="field__hint report-badge">You reported this prompt.</p>
+    {% else %}
+      <details class="report-disclosure"{% if report_prompt_open %} open{% endif %}>
+        <summary class="btn btn--ghost btn--sm">Report prompt</summary>
+        <form class="report-form" method="post" action="{{ url_for('reports.report_prompt', prompt_id=prompt.id) }}" novalidate>
+          {{ csrf_field() }}
+          {% if report_prompt_errors.get('report') %}
+            <p class="field__error" role="alert">{{ report_prompt_errors.get('report') }}</p>
+          {% endif %}
+          <div class="field{% if report_prompt_errors.get('reason') %} field--invalid{% endif %}">
+            <label for="report-prompt-reason">Reason</label>
+            <select id="report-prompt-reason" name="reason"
+                    {% if report_prompt_errors.get('reason') %}aria-invalid="true" aria-describedby="report-prompt-reason-error"{% endif %}>
+              <option value="">Choose a reason</option>
+              {% for option in report_reasons %}
+                <option value="{{ option }}"{% if report_prompt_values.get('reason') == option %} selected{% endif %}>{{ option }}</option>
+              {% endfor %}
+            </select>
+            {% if report_prompt_errors.get('reason') %}
+              <p class="field__error" id="report-prompt-reason-error">{{ report_prompt_errors.get('reason') }}</p>
+            {% endif %}
+          </div>
+          <div class="field{% if report_prompt_errors.get('details') %} field--invalid{% endif %}">
+            <label for="report-prompt-details">Details (optional)</label>
+            <textarea id="report-prompt-details" name="details" rows="3" maxlength="300"
+                      {% if report_prompt_errors.get('details') %}aria-invalid="true" aria-describedby="report-prompt-details-error"{% endif %}>{{ report_prompt_values.get('details', '') }}</textarea>
+            <p class="field__hint">Up to 300 characters. The author is not told who reported.</p>
+            {% if report_prompt_errors.get('details') %}
+              <p class="field__error" id="report-prompt-details-error">{{ report_prompt_errors.get('details') }}</p>
+            {% endif %}
+          </div>
+          <button type="submit" class="btn btn--danger btn--sm">Submit report</button>
+        </form>
+      </details>
+    {% endif %}
+  </div>
+{% endif %}

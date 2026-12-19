@@ -38,6 +38,16 @@ jobs:
         run: |
           curl --fail --show-error --silent --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 \
             -H "X-Forwarded-Proto: https" http://127.0.0.1:5000/faq
+      - name: Wait for the health check
+        id: health
+        run: |
+          for i in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' promptlib-ci)
+            [ "$status" = healthy ] && exit 0
+            sleep 3
+          done
+          echo "Container health is $status" >&2
+          exit 1
       - name: Show container logs on failure
-        if: failure() && steps.faq.outcome == 'failure'
+        if: failure() && (steps.faq.outcome == 'failure' || steps.health.outcome == 'failure')
         run: docker logs promptlib-ci

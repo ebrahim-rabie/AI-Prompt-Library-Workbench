@@ -1,9 +1,8 @@
-# Bonus Deliverables Draft — FR-24 (Follow Authors & Following Feed)
+# Bonus Deliverables Draft — Mazen Mohamed
 
-**Branch:**
+**Branches:**
 - `bonus/req-evolution-mazen` — Item 2: FR-24 (Follow Authors & Following Feed)
-
-*(Note: Item 3 `bonus/test-coverage` will follow once Repository Pattern 1C is merged into `main` so integration coverage spans both controllers and repositories.)*
+- `bonus/test-coverage` — Item 3: Flask `app.test_client()` Integration Suite & `pytest-cov` Coverage (≥ 80%)
 
 ---
 
@@ -47,3 +46,22 @@
 - **Trade-offs & Alignment:**
   - **Self-referential join entity (`Follow`) over plain association table:** Storing `Follow` as a first-class model with `id` and `created_at` makes unique/check constraints explicit, matches SQLAlchemy relationship cleanup (`delete-orphan`), and prepares cleanly for future repository wrapping (Item 1C) or follow-notification hooks (FR-25).
   - **Shared card partial and utility pagination:** Extracting `partials/_prompt_card.html` and `utils.paginate_query` keeps Search, Discover, Author Profile, and Following grids consistent without duplicating SQL clamping or markup.
+
+---
+
+## 3. Item 3: Test Client Integration Suite & Coverage (`bonus/test-coverage`)
+
+### 3.1 CI & Dependencies
+- Added `pytest-cov==7.1.0` to `requirements.txt`.
+- Updated `.github/workflows/ci.yml` (`tests` job) to execute:
+  ```bash
+  python -m pytest --cov=src/app/controllers --cov=src/app/repositories --cov-report=term-missing --cov-fail-under=80
+  ```
+
+### 3.2 New End-to-End `app.test_client()` & Repository Tests
+- Added `tests/integration/test_controller_repository_coverage.py` exercising full multi-step HTTP journeys (`auth` → `prompts` authoring/publishing → `collections` → `follows` → `feedback` → `workbench` / `workbench_presets` JSON & exports → `forks`) plus controller/repository boundary error and pagination paths (`400`, `404`, `pagination.py` clamping, `is_lock_error`).
+
+### 3.3 Measured Coverage Summary
+- **Command:** `python -m pytest --cov=src/app/controllers --cov=src/app/repositories --cov-report=term-missing --cov-fail-under=80`
+- **Result:** **443 passed**, **97.08% total coverage** across `controllers/` and `repositories/` (`1,196 / 1,232` statements; minimum required: `80%`).
+- Every individual controller module reached **81%–100%** (including `workbench_preset_controller.py`: `100%`, `workbench_controller.py`: `100%`, `follow_controller.py`: `100%`) and every repository module reached **96%–100%** (including `pagination.py`: `100%`, `prompt_repository.py`: `100%`, `transaction.py`: `100%`).

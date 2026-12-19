@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-# Load .env BEFORE importing the app: app/config.py reads DATABASE_URL and SECRET_KEY at import time.
+# Load .env before create_app() runs: the factory reads DATABASE_URL and SECRET_KEY when it builds the app.
 # Variables already set in the environment win over the file.
 load_dotenv(ROOT / ".env")
 

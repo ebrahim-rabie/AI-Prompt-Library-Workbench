@@ -139,16 +139,17 @@ def run_virtual_user(worker_id, base_url, duration_s, prompt_ids, tag_ids, timeo
 
 def load_ids_from_db(db_path):
     """Read published prompt IDs and tag IDs from the performance database."""
+    # The performance database is a setting of this app only; the process environment is not changed.
+    overrides = {"DEBUG": False}
     if not os.environ.get("DATABASE_URL"):
         resolved = (ROOT / db_path).resolve()
-        os.environ["DATABASE_URL"] = f"sqlite:///{resolved.as_posix()}"
+        overrides["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{resolved.as_posix()}"
 
     from app import create_app
     from app.models import Prompt, Tag
     from app.models.enums import PromptStatus
 
-    app = create_app("development")
-    app.config["DEBUG"] = False
+    app = create_app("development", overrides=overrides)
     with app.app_context():
         prompt_ids = [
             row[0] for row in Prompt.query.with_entities(Prompt.id).filter_by(status=PromptStatus.PUBLISHED).all()

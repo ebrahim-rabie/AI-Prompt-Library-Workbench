@@ -2,6 +2,7 @@
 
 **Branches:**
 - `bonus/blueprints` — Item 1A: Project-Wide Modularization with Flask Blueprints
+- `bonus/app-factory` — Item 1B: Application Factory Pattern without global state
 
 ---
 
@@ -79,3 +80,71 @@ The full suite (424 tests) passes.
   packages in URLs and endpoints too, but would rename every endpoint and touch every template and
   test. Keeping the existing names made the refactor safe to verify; the grouping is expressed by the
   packages, not by the endpoint names.
+
+---
+
+## 2. Item 1B: Application Factory without Global State (For Bonus Report)
+
+### 2.1 Before
+`create_app(config_name)` already built the app and bound `db`, `migrate` and `csrf` with
+`init_app()`, but three pieces of global state were still coupled to it:
+
+1. **Settings frozen at import.** `BaseConfig.SECRET_KEY` and every `SQLALCHEMY_DATABASE_URI` were
+   class attributes computed from `os.environ` when `config.py` was first imported. Changing the
+   environment later had no effect, and two apps in one process could not have different settings.
+2. **A process-wide SQLite listener.** `@event.listens_for(Engine, "connect")` in `extensions.py`
+   ran on *every* SQLAlchemy engine in the process, not only on the app's engine.
+3. **No per-app settings.** To use their own database or to switch CSRF/HTTPS on, 8 tests
+   monkeypatched the shared config classes (`TestingConfig`, `ProductionConfig`,
+   `DevelopmentConfig`), and `seed_perf.py` and the NFR-01 load test wrote `DATABASE_URL` into
+   `os.environ` before building the app.
+
+### 2.2 After
+- **`create_app(config_name=None, overrides=None, instance_path=None)`** layers the settings for
+  each new app: config class defaults, then the environment, then `overrides` for this app only.
+- **Config classes hold only fixed defaults.** Each has a `from_environment(environ, instance_path)`
+  classmethod that `create_app()` calls, so `SECRET_KEY` and `DATABASE_URL` are read per app, and
+  the default SQLite file (`dev.db` / `prod.db`) is placed in that app's instance folder.
+- **`TestingConfig.from_environment()` returns nothing.** Tests always get a fresh in-memory database
+  and a fixed key, even if the shell has a real `DATABASE_URL`.
+- **`init_sqlite_pragmas(app)`** attaches the foreign-key and busy-timeout pragmas to the app's own
+  engines, right after `db.init_app(app)` creates them.
+- **Callers use `overrides`.** The 8 tests and the two scripts no longer patch classes or
+  `os.environ`. The three configs are documented in `deployment/README.md` ("Configurations").
+
+### 2.3 Tests
+`tests/unit/test_app_factory.py` (13 tests) checks that:
+- an unknown config name is rejected and `FLASK_CONFIG` picks the config when no name is given;
+- each of the three configs gives its own settings;
+- the environment is read when each app is created: two apps built after different
+  `DATABASE_URL` values each keep their own;
+- the default database file is inside the app's `instance_path`;
+- `testing` ignores `DATABASE_URL` and `SECRET_KEY`;
+- `overrides` change one app only and never the config classes;
+- importing `config.py` reads nothing from the environment (a fresh copy of the module is loaded
+  while `SECRET_KEY` and `DATABASE_URL` are set, and its classes stay empty of them);
+- two `testing` apps have separate databases (a row added in one is not in the other);
+- SQLite foreign keys are on for the app's engine but not for an engine created outside the factory;
+- `db` is not bound to any app outside an app context.
+
+Against the code on `main` before this change, 11 of the 13 fail. The full suite passes.
+
+### 2.4 Trade-offs
+**Pros**
+- **Test isolation.** Every test can build its own app with its own database and settings, and the
+  test config can never reach a real database through a stray `DATABASE_URL`.
+- **No hidden order dependence.** Settings no longer depend on whether `config.py` was imported
+  before or after the environment was set (for example by `python-dotenv` or a script).
+- **Several apps per process.** Scripts, tests and the CLI each build independent apps; the SQLite
+  listener no longer touches engines the app does not own.
+- **One place for configuration.** The precedence (class → environment → overrides) is explicit in
+  `create_app()` and documented.
+
+**Cons**
+- **Slightly more indirection.** A setting from the environment is found in `from_environment()`, not
+  as a plain class attribute.
+- **Extensions are still module-level objects.** `db`, `migrate` and `csrf` are created once in
+  `extensions.py`, as Flask recommends, so models can import `db`. They hold no app until
+  `init_app(app)`, and per-app state lives in `app.extensions`, but code that runs outside an app
+  context cannot use them (a test checks this).
+- **`overrides` is a plain mapping.** A misspelled key is accepted silently, like any Flask config key.

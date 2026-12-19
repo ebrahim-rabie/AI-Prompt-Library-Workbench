@@ -57,11 +57,8 @@ def test_seed_rejects_weak_admin_password(db, seed_module):
     assert db.session.query(User).count() == 0
 
 
-def test_migration_upgrade_and_downgrade(tmp_path, monkeypatch):
-    from app.config import TestingConfig
-
-    monkeypatch.setattr(TestingConfig, "SQLALCHEMY_DATABASE_URI", f"sqlite:///{(tmp_path / 'm.db').as_posix()}")
-    app = create_app("testing")
+def test_migration_upgrade_and_downgrade(tmp_path):
+    app = create_app("testing", overrides={"SQLALCHEMY_DATABASE_URI": f"sqlite:///{(tmp_path / 'm.db').as_posix()}"})
     with app.app_context():
         upgrade()
         tables = set(inspect(_db.engine).get_table_names())
@@ -74,14 +71,11 @@ def test_migration_upgrade_and_downgrade(tmp_path, monkeypatch):
         _db.engine.dispose()
 
 
-def test_migrated_database_enforces_the_data_dictionary_rules(tmp_path, monkeypatch):
+def test_migrated_database_enforces_the_data_dictionary_rules(tmp_path):
     """The migration must create the same constraints as the models, not just the tables."""
     from sqlalchemy.exc import IntegrityError
 
-    from app.config import TestingConfig
-
-    monkeypatch.setattr(TestingConfig, "SQLALCHEMY_DATABASE_URI", f"sqlite:///{(tmp_path / 'r.db').as_posix()}")
-    app = create_app("testing")
+    app = create_app("testing", overrides={"SQLALCHEMY_DATABASE_URI": f"sqlite:///{(tmp_path / 'r.db').as_posix()}"})
     with app.app_context():
         upgrade()
         user_sql = ("insert into users(username, email, password_hash, display_name, registered_at) "

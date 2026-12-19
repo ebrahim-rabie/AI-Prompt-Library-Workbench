@@ -1,10 +1,10 @@
 """CollectionController - manage personal collections (FR-15, UC-14)."""
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
-from sqlalchemy.exc import SQLAlchemyError
 
 from ...middleware.auth import AuthMiddleware
 from ...models.enums import PromptStatus
+from ...repositories.transaction import PersistenceError
 from ...services.collection_service import (
     MAX_COLLECTION_DESCRIPTION_LENGTH,
     MAX_COLLECTION_NAME_LENGTH,
@@ -61,7 +61,7 @@ def index():
         collection = CollectionService.create(g.user, **values)
     except ValidationError as exc:
         return _render_index(values, exc.errors, status=400)
-    except SQLAlchemyError:
+    except PersistenceError:
         abort(503)
 
     flash("Collection created.", "success")
@@ -92,7 +92,7 @@ def rename(collection_id):
             flash(exc.errors["collection"], "error")
             return redirect(url_for("collections.index"))
         return _render_detail(collection, name, exc.errors, status=400)
-    except SQLAlchemyError:
+    except PersistenceError:
         abort(503)
 
     flash("Collection renamed.", "success")
@@ -114,7 +114,7 @@ def delete(collection_id):
         CollectionService.delete(collection)
     except ValidationError as exc:
         flash(exc.errors["collection"], "error")
-    except SQLAlchemyError:
+    except PersistenceError:
         abort(503)
     else:
         flash("Collection deleted.", "success")
@@ -136,7 +136,7 @@ def add_prompt(prompt_id):
         CollectionService.add_prompt(collection, prompt)
     except ValidationError as exc:
         flash(exc.errors.get("prompt") or exc.errors["status"], "error")
-    except SQLAlchemyError:
+    except PersistenceError:
         abort(503)
     else:
         flash("Prompt added to collection.", "success")
@@ -151,7 +151,7 @@ def remove_prompt(collection_id, prompt_id):
         CollectionService.remove_prompt(collection, prompt_id)
     except ValidationError as exc:
         flash(exc.errors["prompt"], "error")
-    except SQLAlchemyError:
+    except PersistenceError:
         abort(503)
     else:
         flash("Prompt removed from collection.", "success")

@@ -7,14 +7,13 @@ hashPassword(), verifyPassword(), changePassword(), updateProfile().
 import math
 
 from flask import current_app
-from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from ..extensions import db
 from ..models import User
 from ..models import validators
 from ..models.enums import AccountStatus, Role
+from ..repositories.transaction import ConstraintViolation, transaction
+from ..repositories.user_repository import UserRepository
 from ..utils import utcnow
 from .collection_service import CollectionService
 from .errors import AuthenticationError, ValidationError
@@ -74,12 +73,11 @@ class AuthService:
                     password_hash=AuthService.hash_password(password),
                     role=role, status=AccountStatus.ACTIVE)
         CollectionService.ensure_favorites(user)  # Figure 3: AuthService -> CollectionService
-        db.session.add(user)
         try:
-            db.session.commit()
-        except IntegrityError:
-            # Another request registered the same username or email between the check and the commit.
-            db.session.rollback()
+            with transaction():
+                UserRepository.add(user)
+        except ConstraintViolation:
+            # Another request may have created this account since validation.
             errors = {}
             if AuthService._username_taken(username):
                 errors["username"] = "This username is already taken."
@@ -92,11 +90,11 @@ class AuthService:
 
     @staticmethod
     def _username_taken(username):
-        return db.session.query(User.id).filter(func.lower(User.username) == username.lower()).first() is not None
+        return UserRepository.username_taken(username)
 
     @staticmethod
     def _email_taken(email):
-        return db.session.query(User.id).filter(func.lower(User.email) == email.lower()).first() is not None
+        return UserRepository.email_taken(email)
 
     # --- FR-02 Sign in (UC-02, Design Figure 4) ---------------------------------
     @staticmethod
@@ -113,7 +111,7 @@ class AuthService:
             # No real account can match; refuse before doing any expensive hashing.
             raise AuthenticationError(GENERIC_SIGN_IN_ERROR)
 
-        user = User.find_by_username_or_email(identifier)
+        user = UserRepository.find_by_username_or_email(identifier)
         if user is None:  # [user not found]
             check_password_hash(_DUMMY_HASH, password)
             raise AuthenticationError(GENERIC_SIGN_IN_ERROR)
@@ -129,8 +127,8 @@ class AuthService:
             AuthService.record_failed_attempt(user, now)
             raise AuthenticationError(GENERIC_SIGN_IN_ERROR)
 
-        user.reset_failed_attempts()
-        db.session.commit()
+        with transaction():
+            user.reset_failed_attempts()
 
         if user.is_suspended:  # [account suspended]
             raise AuthenticationError(SUSPENDED_ERROR)
@@ -146,15 +144,10 @@ class AuthService:
         """Count a wrong password; the 5th one in a row locks the account for 15 minutes."""
         now = now or utcnow()
         max_attempts = current_app.config["LOGIN_MAX_FAILED_ATTEMPTS"]
-        # Increment in SQL (SET failed_login_attempts = failed_login_attempts + 1) so parallel
-        # wrong guesses cannot overwrite each other's count and dodge the lockout.
-        user.failed_login_attempts = User.failed_login_attempts + 1
-        db.session.flush()
-        db.session.refresh(user, ["failed_login_attempts"])
-        if user.failed_login_attempts >= max_attempts:
-            user.lock_until = now + current_app.config["LOGIN_LOCK_DURATION"]
-            user.failed_login_attempts = 0  # a fresh count starts after the lock ends
-        db.session.commit()
+        with transaction():
+            if UserRepository.increment_failed_attempts(user) >= max_attempts:
+                user.lock_until = now + current_app.config["LOGIN_LOCK_DURATION"]
+                user.failed_login_attempts = 0
 
     # --- FR-03 Manage profile (UC-03) --------------------------------------------
     @staticmethod
@@ -171,9 +164,9 @@ class AuthService:
         if errors:
             raise ValidationError(errors)
 
-        user.display_name = display_name
-        user.bio = bio or None
-        db.session.commit()
+        with transaction():
+            user.display_name = display_name
+            user.bio = bio or None
         return user
 
     @staticmethod
@@ -191,6 +184,6 @@ class AuthService:
         if errors:
             raise ValidationError(errors)
 
-        user.password_hash = AuthService.hash_password(new_password)
-        db.session.commit()
+        with transaction():
+            user.password_hash = AuthService.hash_password(new_password)
         return user

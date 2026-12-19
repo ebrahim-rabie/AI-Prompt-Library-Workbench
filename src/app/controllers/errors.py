@@ -3,7 +3,7 @@ from flask import render_template, request
 from flask_wtf.csrf import CSRFError
 from werkzeug.exceptions import HTTPException
 
-from ..extensions import db
+from ..repositories.transaction import rollback
 
 ERROR_TEXT = {
     400: ("Request not accepted", "Something in the request was not valid. Go back and try again."),
@@ -40,7 +40,7 @@ def register_error_handlers(app):
 
     @app.errorhandler(Exception)
     def handle_unexpected(error):
-        db.session.rollback()
+        rollback()
         if app.debug or app.testing:
             raise error  # show the real traceback while developing and testing
         app.logger.exception("Unhandled error")

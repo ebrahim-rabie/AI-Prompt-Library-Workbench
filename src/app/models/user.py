@@ -4,7 +4,7 @@ Matches the User entity of the class diagram (Design Figure 3). Password hashing
 password checks and the lock check belong to AuthService (Figure 3); the entity
 only stores the data and offers the two model calls used in Figure 4.
 """
-from sqlalchemy import CheckConstraint, Index, func, or_
+from sqlalchemy import CheckConstraint, Index, func
 
 from ..extensions import db
 from ..utils import utcnow
@@ -44,10 +44,9 @@ class User(db.Model):
     @classmethod
     def find_by_username_or_email(cls, identifier):
         """Return the user whose username or email matches (any letter case), or None."""
-        value = (identifier or "").strip().lower()
-        if not value:
-            return None
-        return cls.query.filter(or_(func.lower(cls.username) == value, func.lower(cls.email) == value)).first()
+        from ..repositories.user_repository import UserRepository
+
+        return UserRepository.find_by_username_or_email(identifier)
 
     def reset_failed_attempts(self):
         """Clear the failure counter and any lock after a correct password (Figure 4)."""

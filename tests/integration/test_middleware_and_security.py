@@ -111,11 +111,8 @@ def test_invalid_requests_never_crash(client, make_user):
 
 
 # --- CSRF protection (enabled outside the test config) ------------------------
-def test_forms_without_csrf_token_are_rejected(monkeypatch):
-    from app.config import TestingConfig
-
-    monkeypatch.setattr(TestingConfig, "WTF_CSRF_ENABLED", True)
-    app = create_app("testing")
+def test_forms_without_csrf_token_are_rejected():
+    app = create_app("testing", overrides={"WTF_CSRF_ENABLED": True})
     with app.app_context():
         _db.create_all()
         try:
@@ -179,11 +176,8 @@ def test_content_security_policy_header(client):
     assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
 
 
-def test_https_redirect_keeps_method_and_sets_hsts(monkeypatch):
-    from app.config import TestingConfig
-
-    monkeypatch.setattr(TestingConfig, "FORCE_HTTPS", True)
-    app = create_app("testing")
+def test_https_redirect_keeps_method_and_sets_hsts():
+    app = create_app("testing", overrides={"FORCE_HTTPS": True})
     client = app.test_client()
     response = client.post("/login", data={"identifier": "a", "password": "b"})
     assert response.status_code == 308
@@ -192,23 +186,19 @@ def test_https_redirect_keeps_method_and_sets_hsts(monkeypatch):
     assert secure.headers["Strict-Transport-Security"] == "max-age=31536000"
 
 
-def test_production_refuses_weak_or_placeholder_secret_key(monkeypatch):
+def test_production_refuses_weak_or_placeholder_secret_key():
     import pytest
-    from app.config import ProductionConfig
 
     for weak in (None, "", "change-me", "dev-only-insecure-key", "short-but-random-123"):
-        monkeypatch.setattr(ProductionConfig, "SECRET_KEY", weak)
         with pytest.raises(RuntimeError):
-            create_app("production")
+            create_app("production", overrides={"SECRET_KEY": weak})
 
-    monkeypatch.setattr(ProductionConfig, "SECRET_KEY", "a" * 16 + "7f3c9e2b1d4a6f8e0c5b9a7d3e1f2c4b")
-    assert create_app("production").config["SESSION_COOKIE_SECURE"] is True
+    strong = "a" * 16 + "7f3c9e2b1d4a6f8e0c5b9a7d3e1f2c4b"
+    assert create_app("production", overrides={"SECRET_KEY": strong}).config["SESSION_COOKIE_SECURE"] is True
 
 
 def test_development_without_secret_key_uses_random_key(monkeypatch):
-    from app.config import DevelopmentConfig
-
-    monkeypatch.setattr(DevelopmentConfig, "SECRET_KEY", None)
+    monkeypatch.delenv("SECRET_KEY", raising=False)
     first, second = create_app("development"), create_app("development")
     assert len(first.secret_key) == 64
     assert first.secret_key != second.secret_key

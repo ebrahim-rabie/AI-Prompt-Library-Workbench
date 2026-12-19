@@ -5,7 +5,6 @@ import pytest
 
 from app import create_app
 from app.extensions import db as _db
-from app.config import TestingConfig
 from app.models import Prompt, PromptVariable, PromptVersion
 from app.models.enums import PromptStatus
 
@@ -135,9 +134,8 @@ def test_unsupported_export_format_is_rejected(client, db, make_user):
     assert "txt, md, or json" in response.get_json()["error"]
 
 
-def test_workbench_preview_requires_csrf_when_protection_is_enabled(monkeypatch):
-    monkeypatch.setattr(TestingConfig, "WTF_CSRF_ENABLED", True)
-    app = create_app("testing")
+def test_workbench_preview_requires_csrf_when_protection_is_enabled():
+    app = create_app("testing", overrides={"WTF_CSRF_ENABLED": True})
     with app.app_context():
         _db.create_all()
         try:

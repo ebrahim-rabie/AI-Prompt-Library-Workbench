@@ -18,7 +18,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import (BASE_DIR, CONFIGS, INSTANCE_DIR, MIN_PRODUCTION_SECRET_LENGTH,
                      PLACEHOLDER_SECRET_KEYS)
-from .extensions import csrf, db, migrate
+from .extensions import csrf, db, init_sqlite_pragmas, migrate
 
 # Content-Security-Policy: scripts and styles only from this site (plus Google Fonts CSS/fonts).
 # Teammates: put JavaScript in static/js/*.js - inline <script> blocks are blocked by this policy.
@@ -33,13 +33,30 @@ CONTENT_SECURITY_POLICY = (
 )
 
 
-def create_app(config_name=None):
+def create_app(config_name=None, overrides=None, instance_path=None):
+    """Build a new, independent application.
+
+    config_name    "development", "testing" or "production" (default: FLASK_CONFIG, then
+                   "development").
+    overrides      Optional mapping applied last, for settings of this app only, such as a
+                   test's own database: create_app("testing", {"SQLALCHEMY_DATABASE_URI": ...}).
+    instance_path  Optional instance folder (default: <repository>/instance).
+
+    Settings are layered in this order: the config class defaults, then the environment
+    (read now, through from_environment()), then overrides. Nothing is stored at module
+    level, so several apps with different settings can exist in one process.
+    """
     config_name = config_name or os.environ.get("FLASK_CONFIG", "development")
     if config_name not in CONFIGS:
         raise ValueError(f"Unknown FLASK_CONFIG '{config_name}'. Use one of: {', '.join(CONFIGS)}")
+    config_class = CONFIGS[config_name]
 
-    app = Flask(__name__, instance_path=str(INSTANCE_DIR))
-    app.config.from_object(CONFIGS[config_name])
+    app = Flask(__name__, instance_path=str(instance_path or INSTANCE_DIR))
+    app.config.from_object(config_class)
+    app.config.update(config_class.from_environment(os.environ, app.instance_path))
+    if overrides:
+        app.config.update(overrides)
+    app.config["CONFIG_NAME"] = config_name
 
     if config_name == "production":
         _check_production_settings(app)
@@ -54,6 +71,7 @@ def create_app(config_name=None):
     os.makedirs(app.instance_path, exist_ok=True)
 
     db.init_app(app)
+    init_sqlite_pragmas(app)
     migrate.init_app(app, db, directory=str(BASE_DIR / "migrations"), render_as_batch=True)
     csrf.init_app(app)
 

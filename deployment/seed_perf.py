@@ -174,15 +174,17 @@ def main():
     parser.add_argument("--count", type=int, default=1000, help="Target number of published prompts (default: 1000).")
     args = parser.parse_args()
 
+    # The target database is a setting of this app only; the process environment is not changed.
+    overrides = None
     if not os.environ.get("DATABASE_URL"):
         db_path = (ROOT / args.db).resolve()
         db_path.parent.mkdir(parents=True, exist_ok=True)
-        os.environ["DATABASE_URL"] = f"sqlite:///{db_path.as_posix()}"
+        overrides = {"SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_path.as_posix()}"}
 
     from app import create_app
     from app.extensions import db
 
-    app = create_app("development")
+    app = create_app("development", overrides=overrides)
     with app.app_context():
         db.create_all()
         total = seed_performance_dataset(count=args.count)

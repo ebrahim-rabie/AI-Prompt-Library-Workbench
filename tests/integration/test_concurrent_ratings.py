@@ -3,7 +3,6 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 from app import create_app
-from app.config import TestingConfig
 from app.extensions import db as _db
 from app.models import Prompt, PromptVersion, Rating
 from app.models.enums import PromptStatus
@@ -11,18 +10,17 @@ from app.services.auth_service import AuthService
 from tests.conftest import DEFAULT_PASSWORD, sign_in
 
 
-def _build_file_backed_app(tmp_path, monkeypatch):
+def _build_file_backed_app(tmp_path):
     db_file = tmp_path / "concurrent_ratings.db"
-    monkeypatch.setattr(TestingConfig, "SQLALCHEMY_DATABASE_URI", f"sqlite:///{db_file.as_posix()}")
-    app = create_app("testing")
+    app = create_app("testing", overrides={"SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_file.as_posix()}"})
     with app.app_context():
         assert _db.engine.url.database == db_file.as_posix()
         _db.create_all()
     return app
 
 
-def test_twenty_concurrent_ratings_and_updates_keep_exact_count_and_average(tmp_path, monkeypatch):
-    app = _build_file_backed_app(tmp_path, monkeypatch)
+def test_twenty_concurrent_ratings_and_updates_keep_exact_count_and_average(tmp_path):
+    app = _build_file_backed_app(tmp_path)
     try:
         with app.app_context():
             owner = AuthService.register_user(

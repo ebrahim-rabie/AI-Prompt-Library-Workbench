@@ -45,7 +45,7 @@ Requirements: Python 3.11 or newer. All commands run from the repository root.
    # macOS / Linux
    source .venv/bin/activate
 
-   pip install -r requirements.txt
+   pip install -r requirements-dev.txt   # the app plus pytest; requirements.txt alone is enough to run it
    ```
 
 3. Environment configuration:
@@ -80,7 +80,9 @@ Build the container image from the repository root:
 docker build -t prompt-library-workbench .
 ```
 
-Run the application locally (migrations and initial tag seeding run automatically on startup):
+The image runs the `production` configuration unless `FLASK_CONFIG` says otherwise, so it refuses to start
+without a `SECRET_KEY`. To try it locally over plain HTTP, run it in development mode (migrations and
+initial tag seeding run automatically on startup):
 
 ```bash
 docker run --rm -p 5000:5000 \
@@ -95,7 +97,7 @@ docker run --rm -p 5000:5000 \
 
 Then open http://127.0.0.1:5000.
 
-For production behind an HTTPS reverse proxy, set `-e FLASK_CONFIG=production`, provide a random 32+ character `SECRET_KEY` (`python -c "import secrets; print(secrets.token_hex(32))"`), and pass your `DATABASE_URL`.
+For production behind an HTTPS reverse proxy, leave `FLASK_CONFIG` unset (or set it to `production`), provide a random 32+ character `SECRET_KEY` (`python -c "import secrets; print(secrets.token_hex(32))"`), and pass your `DATABASE_URL`.
 
 When a model changes, create a new migration with
 `flask --app src/wsgi.py db migrate -m "describe the change"` and review the generated file before

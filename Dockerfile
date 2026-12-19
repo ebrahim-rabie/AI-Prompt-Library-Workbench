@@ -1,21 +1,23 @@
 FROM python:3.12-slim
 
+# Production by default: the app refuses to start without a strong SECRET_KEY instead of
+# silently running in debug mode with a different random key in every gunicorn worker.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src \
-    FLASK_APP=src/wsgi.py
+    FLASK_APP=src/wsgi.py \
+    FLASK_CONFIG=production
 
 WORKDIR /app
 
 # Install Python dependencies first so Docker caches this layer across code edits.
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt gunicorn
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application source, database migrations, deployment scripts, and test config.
+# Copy application source, database migrations and deployment scripts.
 COPY src ./src
 COPY migrations ./migrations
 COPY deployment ./deployment
-COPY pytest.ini ./
 
 RUN sed -i 's/\r$//' /app/deployment/docker-entrypoint.sh \
     && chmod +x /app/deployment/docker-entrypoint.sh \
@@ -24,6 +26,9 @@ RUN sed -i 's/\r$//' /app/deployment/docker-entrypoint.sh \
     && chown -R appuser:appuser /app/instance
 
 USER appuser
+
+# The default SQLite database lives here; mount a volume so it survives the container.
+VOLUME ["/app/instance"]
 
 EXPOSE 5000
 

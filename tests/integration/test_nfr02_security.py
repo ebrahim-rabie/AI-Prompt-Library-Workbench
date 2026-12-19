@@ -26,6 +26,10 @@ ACCESS = {
     "/": PUBLIC,
     "/search": PUBLIC,
     "/discover": PUBLIC,
+    "/following": MEMBER,
+    "/users/<username>": PUBLIC,
+    "/authors/<author_id>/follow": NOT_OWNER,
+    "/authors/<author_id>/unfollow": NOT_OWNER,
     "/faq": PUBLIC,
     "/login": PUBLIC,
     "/register": PUBLIC,
@@ -113,6 +117,7 @@ def world(db, make_user):
     return {"alice": alice, "bob": bob, "draft": draft, "published": published,
             "ids": {"prompt_id": draft.id, "tag_id": tag.id, "report_id": report.id,
                     "review_id": review.id, "collection_id": collection.id,
+                    "author_id": alice.id, "username": alice.username,
                     "version_number": published.versions[0].version_number,
                     "preset_id": preset.id,
                     "export_format": "txt", "filename": "css/main.css"}}
@@ -244,6 +249,7 @@ def test_script_in_user_fields_is_shown_as_text_on_public_pages(client, scripted
     pages = {
         "/": ("title", "description", "tag", "display"),
         "/search?q=alert": ("title", "description", "tag", "display"),
+        "/users/author": ("title", "description", "tag", "display"),
         f"/prompts/{scripted['published'].id}":
             ("title", "description", "body", "label", "default", "comment", "tag", "display"),
     }

@@ -8,6 +8,7 @@ from ...models.enums import PromptStatus, ReportReason, TargetModel
 from ...services.collection_service import CollectionService
 from ...services.errors import PromptNotAvailable
 from ...services.feedback_service import FeedbackService
+from ...services.follow_service import FollowService
 from ...services.report_service import ReportService
 from ...services.search_service import (
     MIN_RATING_OPTIONS,
@@ -57,6 +58,8 @@ def render_prompt_details(
     collections = []
     user_feedback = {"rating": None, "review": None}
     reported_targets = {"prompt": False, "reviews": set()}
+    author_follower_count = 0
+    is_following_author = False
     if prompt.status == PromptStatus.PUBLISHED:
         if version is not None:
             workbench_inputs = WorkbenchService.build_inputs(version)
@@ -65,6 +68,8 @@ def render_prompt_details(
         user_feedback = FeedbackService.get_user_feedback(prompt.id, viewer)
         review_ids = [review.id for review in details["reviews"]]
         reported_targets = ReportService.get_user_reported_targets(viewer, prompt.id, review_ids)
+        author_follower_count = FollowService.follower_count(prompt.owner_id)
+        is_following_author = FollowService.is_following(viewer, prompt.owner_id)
 
     return render_template(
         "discovery/prompt_detail.html",
@@ -88,6 +93,8 @@ def render_prompt_details(
         report_review_errors=report_review_errors or {},
         reported_prompt=reported_targets["prompt"],
         reported_review_ids=reported_targets["reviews"],
+        author_follower_count=author_follower_count,
+        is_following_author=is_following_author,
         **details,
     ), status
 

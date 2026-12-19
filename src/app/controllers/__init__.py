@@ -4,7 +4,7 @@
     prompts/    PromptController, VersionController, ForkController,
                 WorkbenchController, WorkbenchPresetController
     discovery/  SearchController, DiscoveryController, PageController (FAQ)
-    community/  CollectionController, FeedbackController, ReportController
+    community/  CollectionController, FeedbackController, ReportController, FollowController
     admin/      TagController, ModerationController
     errors.py   error pages for the whole application
 
@@ -17,6 +17,7 @@ MAX_PROMPT_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
 # Every route with a prompt or review ID uses these rules, so a huge ID is a 404 and never a DB error.
 PROMPT_URL = f"/prompts/<int(min=1, max={MAX_PROMPT_ID}):prompt_id>"
 REVIEW_URL = f"/reviews/<int(min=1, max={MAX_PROMPT_ID}):review_id>"
+AUTHOR_URL = f"/authors/<int(min=1, max={MAX_PROMPT_ID}):author_id>"
 
 DOMAIN_PACKAGES = ("discovery", "auth", "prompts", "community", "admin")
 

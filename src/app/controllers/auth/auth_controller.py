@@ -1,11 +1,10 @@
 """AuthController - register(), login(), logout() (Design Figure 3; FR-01, FR-02; UC-01, UC-02)."""
-from urllib.parse import urlsplit
-
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
 from ...middleware.auth import AuthMiddleware
 from ...services.auth_service import AuthService
 from ...services.errors import AuthenticationError, ValidationError
+from ...utils import safe_next_url
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -58,7 +57,7 @@ def login():
 
     AuthMiddleware.create_session(user)  # Figure 4: createSession(user, 60 min inactivity)
     flash(f"Signed in as {user.display_name}.", "success")
-    return redirect(_safe_next(next_url) or url_for("search.search"))
+    return redirect(safe_next_url(next_url) or url_for("search.search"))
 
 
 @auth_bp.route("/logout", methods=["POST"])
@@ -66,15 +65,3 @@ def logout():
     AuthMiddleware.end_session()
     flash("Signed out.", "success")
     return redirect(url_for("search.search"))
-
-
-def _safe_next(target):
-    """Allow only same-site relative paths, so ?next= cannot redirect to another site."""
-    if not target or not target.startswith("/") or target.startswith("//") or "\\" in target:
-        return None
-    if any(ord(char) < 32 or char.isspace() for char in target):
-        return None  # browsers drop tabs/newlines, which could turn "/\t/evil" into "//evil"
-    parts = urlsplit(target)
-    if parts.scheme or parts.netloc:
-        return None
-    return target

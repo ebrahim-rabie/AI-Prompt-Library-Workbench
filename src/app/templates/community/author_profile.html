@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{% if unavailable %}Author not found{% else %}{{ author.display_name }}{% endif %}{% endblock %}
+
+{% block content %}
+{% if unavailable %}
+  <section class="panel" aria-labelledby="author-missing-heading">
+    <h1 id="author-missing-heading">Author not found</h1>
+    <p>This author profile is not available.</p>
+    <a class="btn btn--secondary" href="{{ url_for('search.search') }}">Browse prompts</a>
+  </section>
+{% else %}
+  <section class="search-page" aria-labelledby="author-heading">
+    <header class="panel author-header">
+      <div class="author-header__top">
+        <div>
+          <p class="eyebrow">@{{ author.username }}</p>
+          <h1 id="author-heading">{{ author.display_name }}</h1>
+        </div>
+        {% set follow_author = author %}
+        {% set follow_count = follower_count %}
+        {% set is_following_author = is_following %}
+        {% set follow_next = url_for('follows.author_profile', username=author.username) %}
+        {% include "community/_follow_author.html" %}
+      </div>
+      {% if author.bio %}
+        <p class="author-header__bio">{{ author.bio }}</p>
+      {% endif %}
+      <dl class="readonly-list">
+        <div><dt>Published prompts</dt><dd>{{ prompts_page.total }}</dd></div>
+        <div><dt>Followers</dt><dd>{{ follower_count }}</dd></div>
+        <div><dt>Following</dt><dd>{{ following_count }}</dd></div>
+      </dl>
+    </header>
+
+    {% if prompts_page.items %}
+      <div class="prompt-grid">
+        {% for prompt in prompts_page.items %}
+          {% set show_author = false %}
+          {% include "partials/_prompt_card.html" %}
+        {% endfor %}
+      </div>
+
+      {% if prompts_page.pages > 1 %}
+        <nav class="pagination" aria-label="Author prompts pages">
+          {% if prompts_page.has_prev %}
+            <a class="pagination__step" href="{{ url_for('follows.author_profile', username=author.username, page=prompts_page.prev_num) }}" rel="prev">Previous</a>
+          {% else %}
+            <span class="pagination__step pagination__step--disabled" aria-disabled="true">Previous</span>
+          {% endif %}
+          <ol class="pagination__pages">
+            {% for page_number in prompts_page.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+              {% if page_number %}
+                <li>
+                  {% if page_number == prompts_page.page %}
+                    <span class="pagination__page pagination__page--current" aria-current="page">{{ page_number }}</span>
+                  {% else %}
+                    <a class="pagination__page" href="{{ url_for('follows.author_profile', username=author.username, page=page_number) }}">{{ page_number }}</a>
+                  {% endif %}
+                </li>
+              {% else %}
+                <li><span class="pagination__ellipsis" aria-hidden="true">…</span></li>
+              {% endif %}
+            {% endfor %}
+          </ol>
+          {% if prompts_page.has_next %}
+            <a class="pagination__step" href="{{ url_for('follows.author_profile', username=author.username, page=prompts_page.next_num) }}" rel="next">Next</a>
+          {% else %}
+            <span class="pagination__step pagination__step--disabled" aria-disabled="true">Next</span>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <section class="search-empty" aria-labelledby="author-empty-heading">
+        <h2 id="author-empty-heading">No published prompts yet</h2>
+        <p>{{ author.display_name }} has not published any prompts yet.</p>
+      </section>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

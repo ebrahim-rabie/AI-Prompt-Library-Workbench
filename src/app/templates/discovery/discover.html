@@ -24,36 +24,16 @@
       <a class="btn btn--secondary" href="{{ url_for('discovery.discover', tab=key) }}"
          {% if key == mode %}aria-current="page"{% endif %}>{{ tab_label }}</a>
     {% endfor %}
+    {% if current_user %}
+      <a class="btn btn--secondary" href="{{ url_for('follows.following_feed') }}">Following</a>
+    {% endif %}
   </nav>
 
   {% if prompts %}
     <div class="prompt-grid">
       {% for prompt in prompts %}
-        <article class="prompt-card">
-          <div class="prompt-card__body">
-            <h2 class="prompt-card__title">
-              <a href="{{ url_for('search.view_details', prompt_id=prompt.id) }}">{{ prompt.title }}</a>
-            </h2>
-            {% if prompt.description %}
-              <p class="prompt-card__description">{{ prompt.description }}</p>
-            {% endif %}
-            <p class="prompt-card__author">
-              By {{ prompt.owner.display_name }}{% if prompt.target_model %} · {{ prompt.target_model }}{% endif %}
-            </p>
-            {% if prompt.tags %}
-              <ul class="prompt-card__tags" aria-label="Tags">
-                {% for tag in prompt.tags %}
-                  <li>{{ tag.name }}</li>
-                {% endfor %}
-              </ul>
-            {% endif %}
-          </div>
-          <dl class="prompt-card__stats" aria-label="Prompt statistics">
-            <div><dt>Rating</dt><dd>{{ "%.1f"|format(prompt.average_rating or 0) }}</dd></div>
-            <div><dt>Ratings</dt><dd>{{ rating_counts.get(prompt.id, 0) }}</dd></div>
-            <div><dt>Forks</dt><dd>{{ prompt.fork_count }}</dd></div>
-          </dl>
-        </article>
+        {% set show_author = true %}
+        {% include "partials/_prompt_card.html" %}
       {% endfor %}
     </div>
   {% else %}

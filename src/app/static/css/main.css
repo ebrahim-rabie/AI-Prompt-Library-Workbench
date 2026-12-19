@@ -627,6 +627,57 @@ textarea { resize: vertical; }
   .admin-table td::before { content: attr(data-label); display: block; color: var(--ink-soft); font-size: 0.875rem; }
 }
 
+/* ---------- author profiles & following feed (FR-24) ---------- */
+.prompt-details__author-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.prompt-details__author-bar .eyebrow { margin: 0; }
+
+.follow-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.follow-control__count { color: var(--ink-soft); font-size: 0.875rem; }
+
+.author-header { margin-bottom: 24px; }
+.author-header__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 12px;
+}
+.author-header__top h1 { margin-bottom: 0; }
+.author-header__bio { margin: 0 0 16px; overflow-wrap: anywhere; max-width: 65ch; }
+
+.followed-authors { margin-bottom: 24px; }
+.followed-authors h2 { font-size: 1rem; margin-bottom: 12px; }
+.followed-authors__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.followed-author-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
 /* ---------- error pages ---------- */
 .error-page__code { color: var(--ink-soft); font-family: var(--font-mono); margin-bottom: 4px; }
 

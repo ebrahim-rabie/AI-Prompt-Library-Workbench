@@ -2,8 +2,8 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.models import (Collection, ModerationAction, Prompt, PromptVariable, PromptVersion, Rating, Report,
-                        Review, Tag, User)
+from app.models import (Collection, Follow, ModerationAction, Prompt, PromptVariable, PromptVersion, Rating,
+                        Report, Review, Tag, User)
 from app.models.enums import PromptStatus
 from app.services.auth_service import AuthService
 
@@ -36,7 +36,7 @@ def test_all_tables_exist(db):
     assert names == {
         "users", "prompts", "prompt_versions", "prompt_variables", "tags", "prompt_tags",
         "collections", "collection_prompts", "ratings", "reviews", "reports", "moderation_actions",
-        "workbench_presets",
+        "workbench_presets", "follows",
     }
 
 
@@ -204,3 +204,12 @@ def test_rating_count_is_derived_from_ratings(db):
     db.session.add(Rating(user=_user(db, "carol", "carol@example.com"), prompt=prompt, value=3))
     db.session.commit()
     assert prompt.rating_count == 2
+
+
+def test_follow_uniqueness_and_no_self_follow(db):
+    alice = _user(db, "alice", "alice@example.com")
+    bob = _user(db, "bob", "bob@example.com")
+    db.session.add(Follow(follower_id=bob.id, author_id=alice.id))
+    db.session.commit()
+    _expect_integrity_error(db, Follow(follower_id=bob.id, author_id=alice.id))
+    _expect_integrity_error(db, Follow(follower_id=alice.id, author_id=alice.id))

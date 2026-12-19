@@ -1,0 +1,29 @@
+{% from "partials/_forms.html" import csrf_field %}
+<div class="follow-control">
+  <span class="follow-control__count">
+    {{ follow_count }} {{ "follower" if follow_count == 1 else "followers" }}
+  </span>
+  {% if current_user %}
+    {% if current_user.id != follow_author.id %}
+      {% if is_following_author %}
+        <form class="inline-form" method="post" action="{{ url_for('follows.unfollow_author', author_id=follow_author.id) }}">
+          {{ csrf_field() }}
+          {% if follow_next %}
+            <input type="hidden" name="next" value="{{ follow_next }}">
+          {% endif %}
+          <button class="btn btn--secondary btn--sm" type="submit">Unfollow</button>
+        </form>
+      {% else %}
+        <form class="inline-form" method="post" action="{{ url_for('follows.follow_author', author_id=follow_author.id) }}">
+          {{ csrf_field() }}
+          {% if follow_next %}
+            <input type="hidden" name="next" value="{{ follow_next }}">
+          {% endif %}
+          <button class="btn btn--primary btn--sm" type="submit">Follow</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  {% else %}
+    <a class="btn btn--ghost btn--sm" href="{{ url_for('auth.login', next=follow_next or request.path) }}">Sign in to follow</a>
+  {% endif %}
+</div>

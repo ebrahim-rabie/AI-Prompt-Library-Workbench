@@ -11,6 +11,7 @@ from ..extensions import db
 from ..models import Prompt, Rating, Review, Tag, User
 from ..models.enums import AccountStatus, PromptStatus, ReviewStatus, TargetModel
 from ..patterns.strategies import DEFAULT_SORT_REGISTRY
+from ..utils import paginate_query
 from .errors import PromptNotAvailable
 
 MAX_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
@@ -85,18 +86,6 @@ class SearchService:
         ``_`` as SQL wildcards, against title, description, and tag names.
         Multiple tag filters narrow results (AND semantics).
         """
-        try:
-            page = max(1, int(page))
-        except (TypeError, ValueError):
-            page = 1
-
-        try:
-            per_page = int(per_page)
-        except (TypeError, ValueError):
-            per_page = SearchService.DEFAULT_PER_PAGE
-        if per_page < 1:
-            per_page = SearchService.DEFAULT_PER_PAGE
-
         term = (keyword or "").strip()
         clean_tag_ids = normalize_tag_ids(tag_ids)
         clean_model = normalize_target_model(target_model)
@@ -133,14 +122,9 @@ class SearchService:
 
         prompts = sort_strategy.apply(prompts)
 
-        results = prompts.paginate(page=page, per_page=per_page, error_out=False)
-
-        # Out-of-range page numbers resolve to the last available page, while
-        # an empty result set consistently uses page 1.
-        if page > results.pages and results.pages:
-            results = prompts.paginate(page=results.pages, per_page=per_page, error_out=False)
-
-        return results
+        return paginate_query(
+            prompts, page=page, per_page=per_page, default_per_page=SearchService.DEFAULT_PER_PAGE
+        )
 
     @staticmethod
     def rating_counts_for(prompts):

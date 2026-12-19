@@ -31,6 +31,7 @@
         <a href="{{ url_for('discovery.discover') }}">Discover</a>
         <a href="{{ url_for('pages.faq') }}">FAQ</a>
         {% if current_user %}
+          <a href="{{ url_for('follows.following_feed') }}">Following</a>
           <a href="{{ url_for('prompts.list_my_prompts') }}">My Prompts</a>
           <a href="{{ url_for('collections.index') }}">Collections</a>
           {% if current_user.is_admin %}

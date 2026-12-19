@@ -9,7 +9,15 @@
     {% if is_owner and prompt.status != 'Published' %}
       <p class="alert alert--info">Status: {{ prompt.status }}</p>
     {% endif %}
-    <p class="eyebrow">By {{ prompt.owner.display_name }}</p>
+    <div class="prompt-details__author-bar">
+      <p class="eyebrow">By <a href="{{ url_for('follows.author_profile', username=prompt.owner.username) }}">{{ prompt.owner.display_name }}</a></p>
+      {% if prompt.status == 'Published' %}
+        {% set follow_author = prompt.owner %}
+        {% set follow_count = author_follower_count %}
+        {% set follow_next = url_for('search.view_details', prompt_id=prompt.id) %}
+        {% include "community/_follow_author.html" %}
+      {% endif %}
+    </div>
     <h1>{{ prompt.title }}</h1>
     <p>{{ prompt.description }}</p>
     <dl class="readonly-list">

@@ -21,6 +21,10 @@ class PromptNotAvailable(Exception):
     """The prompt exists but this viewer may not see it (archived, hidden or a draft of someone else)."""
 
 
+class AuthorNotAvailable(Exception):
+    """The author does not exist or their account is suspended."""
+
+
 class ForbiddenActionError(Exception):
     """Action is forbidden for this user."""
 

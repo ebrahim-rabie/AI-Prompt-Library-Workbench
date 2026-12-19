@@ -1,10 +1,9 @@
 """ForkService - fork another user's published prompt into a personal draft (FR-14, UC-13)."""
 
-from sqlalchemy.exc import SQLAlchemyError
-
-from ..extensions import db
 from ..models import Prompt, PromptVariable, PromptVersion
 from ..models.enums import AccountStatus, PromptStatus
+from ..repositories.prompt_repository import PromptRepository
+from ..repositories.transaction import transaction
 from .errors import PromptNotAvailable
 
 
@@ -16,7 +15,7 @@ class ForkService:
     @staticmethod
     def get_source_prompt(prompt_id):
         """Return the Prompt for ``prompt_id`` or None if it does not exist."""
-        return db.session.get(Prompt, prompt_id)
+        return PromptRepository.get(prompt_id)
 
     @staticmethod
     def fork_prompt(prompt_id, user):
@@ -27,7 +26,7 @@ class ForkService:
         atomically increments the source prompt's ``fork_count`` in one
         transaction.
         """
-        source = db.session.get(Prompt, prompt_id)
+        source = PromptRepository.get(prompt_id)
         if source is None:
             raise PromptNotAvailable()
         if source.owner_id == user.id:
@@ -45,15 +44,8 @@ class ForkService:
         source_target_model = source.target_model
         source_body = latest_version.template_body
 
-        try:
-            # Re-verify Published status and increment fork_count atomically in SQL.
-            updated = db.session.execute(
-                db.update(Prompt)
-                .where(Prompt.id == source.id, Prompt.status == PromptStatus.PUBLISHED)
-                .values(fork_count=Prompt.fork_count + 1)
-            )
-            if updated.rowcount != 1:
-                db.session.rollback()
+        with transaction():
+            if not PromptRepository.increment_forks(source.id):
                 raise PromptNotAvailable()
 
             forked = Prompt(
@@ -81,10 +73,6 @@ class ForkService:
                 )
             forked.versions.append(forked_version)
 
-            db.session.add(forked)
-            db.session.commit()
-        except (SQLAlchemyError, PromptNotAvailable):
-            db.session.rollback()
-            raise
+            PromptRepository.add(forked)
 
         return forked

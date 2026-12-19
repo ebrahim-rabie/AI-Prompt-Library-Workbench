@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 
 from ...models import Prompt
+from ...repositories.prompt_repository import PromptRepository
 
 
 class PromptSortStrategy(ABC):
@@ -21,7 +22,7 @@ class NewestSortStrategy(PromptSortStrategy):
     label = "Newest"
 
     def apply(self, query):
-        return query.order_by(Prompt.created_at.desc(), Prompt.id.desc())
+        return PromptRepository.newest_first(query)
 
 
 class HighestRatedSortStrategy(PromptSortStrategy):
@@ -29,7 +30,7 @@ class HighestRatedSortStrategy(PromptSortStrategy):
     label = "Highest rated"
 
     def apply(self, query):
-        return query.order_by(Prompt.average_rating.desc(), Prompt.created_at.desc(), Prompt.id.desc())
+        return PromptRepository.newest_first(query, Prompt.average_rating)
 
 
 class MostForkedSortStrategy(PromptSortStrategy):
@@ -37,7 +38,7 @@ class MostForkedSortStrategy(PromptSortStrategy):
     label = "Most forked"
 
     def apply(self, query):
-        return query.order_by(Prompt.fork_count.desc(), Prompt.created_at.desc(), Prompt.id.desc())
+        return PromptRepository.newest_first(query, Prompt.fork_count)
 
 
 class SortStrategyRegistry:

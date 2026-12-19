@@ -57,3 +57,11 @@ class CollectionRepository(BaseRepository):
             )
         )
         return result.rowcount == 1
+
+    @staticmethod
+    def saved_prompt_ids(user_id):
+        return set(db.session.scalars(
+            db.select(collection_prompts.c.prompt_id)
+            .join(Collection, Collection.id == collection_prompts.c.collection_id)
+            .where(Collection.user_id == user_id)
+        ))

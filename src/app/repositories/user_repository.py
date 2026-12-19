@@ -42,3 +42,7 @@ class UserRepository(BaseRepository):
             db.update(User).where(User.id == user_id).values(registered_at=User.registered_at)
             .execution_options(synchronize_session=False)
         )
+
+    @staticmethod
+    def by_username(username):
+        return db.session.scalar(db.select(User).where(func.lower(User.username) == username.lower()))

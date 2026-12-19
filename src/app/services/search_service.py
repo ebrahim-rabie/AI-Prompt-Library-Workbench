@@ -4,14 +4,11 @@ Covers FR-09, FR-10, FR-11 (UC-04, UC-05, UC-06; Design Figure 7) and hides prom
 whose owners are suspended (FR-19).
 """
 
-from sqlalchemy import func
-from sqlalchemy.orm import contains_eager, selectinload
-
-from ..extensions import db
-from ..models import Prompt, Rating, Review, Tag, User
-from ..models.enums import AccountStatus, PromptStatus, ReviewStatus, TargetModel
+from ..models.enums import AccountStatus, PromptStatus, TargetModel
 from ..patterns.strategies import DEFAULT_SORT_REGISTRY
-from ..utils import paginate_query
+from ..repositories.prompt_repository import PromptRepository
+from ..repositories.rating_repository import RatingRepository
+from ..repositories.review_repository import ReviewRepository
 from .errors import PromptNotAvailable
 
 MAX_ID = 2_147_483_647  # PostgreSQL INTEGER maximum
@@ -86,58 +83,19 @@ class SearchService:
         ``_`` as SQL wildcards, against title, description, and tag names.
         Multiple tag filters narrow results (AND semantics).
         """
-        term = (keyword or "").strip()
-        clean_tag_ids = normalize_tag_ids(tag_ids)
-        clean_model = normalize_target_model(target_model)
-        clean_min_rating = normalize_min_rating(min_rating)
-        sort_strategy = sort_registry.get(sort)
-
-        prompts = (
-            Prompt.query
-            .join(Prompt.owner)
-            .filter(
-                Prompt.status == PromptStatus.PUBLISHED,
-                User.status == AccountStatus.ACTIVE,
-            )
-            .options(contains_eager(Prompt.owner), selectinload(Prompt.tags))
-        )
-
-        if term:
-            escaped_term = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            pattern = f"%{escaped_term}%"
-            prompts = prompts.filter(
-                Prompt.title.ilike(pattern, escape="\\")
-                | Prompt.description.ilike(pattern, escape="\\")
-                | Prompt.tags.any(Tag.name.ilike(pattern, escape="\\"))
-            )
-
-        for tag_id in clean_tag_ids:
-            prompts = prompts.filter(Prompt.tags.any(Tag.id == tag_id))
-
-        if clean_model:
-            prompts = prompts.filter(Prompt.target_model == clean_model)
-
-        if clean_min_rating is not None:
-            prompts = prompts.filter(Prompt.average_rating >= clean_min_rating)
-
-        prompts = sort_strategy.apply(prompts)
-
-        return paginate_query(
-            prompts, page=page, per_page=per_page, default_per_page=SearchService.DEFAULT_PER_PAGE
+        return PromptRepository.search(
+            term=(keyword or "").strip(),
+            tag_ids=normalize_tag_ids(tag_ids),
+            target_model=normalize_target_model(target_model),
+            min_rating=normalize_min_rating(min_rating),
+            sort_strategy=sort_registry.get(sort),
+            page=page, per_page=per_page, default_per_page=SearchService.DEFAULT_PER_PAGE,
         )
 
     @staticmethod
     def rating_counts_for(prompts):
         """Fetch rating counts for a page of prompts in one query (avoids N+1 for NFR-01)."""
-        prompt_ids = [prompt.id for prompt in prompts]
-        if not prompt_ids:
-            return {}
-        rows = db.session.execute(
-            db.select(Rating.prompt_id, func.count(Rating.id))
-            .where(Rating.prompt_id.in_(prompt_ids))
-            .group_by(Rating.prompt_id)
-        ).all()
-        return {prompt_id: count for prompt_id, count in rows}
+        return RatingRepository.counts_for([prompt.id for prompt in prompts])
 
     @staticmethod
     def get_prompt_details(prompt_id, viewer=None):
@@ -146,7 +104,7 @@ class SearchService:
         Raises PromptNotAvailable when the prompt is not published (or its owner is
         suspended) and the viewer is not its owner (Design Figure 7, alternative flow A3).
         """
-        prompt = db.session.get(Prompt, prompt_id)
+        prompt = PromptRepository.get(prompt_id)
         if prompt is None:
             return None
         if prompt.owner is not None and prompt.owner.is_suspended:
@@ -156,14 +114,10 @@ class SearchService:
         if (prompt.status != PromptStatus.PUBLISHED or owner_suspended) and not is_owner:
             raise PromptNotAvailable()
 
-        reviews = (
-            Review.query.filter_by(prompt_id=prompt.id, status=ReviewStatus.VISIBLE)
-            .order_by(Review.created_at.desc(), Review.id.desc())
-            .all()
-        )
         return {
             "prompt": prompt,
             "version": prompt.latest_version(),
-            "reviews": reviews,
+            "reviews": ReviewRepository.visible_for(prompt.id),
+            "rating_count": RatingRepository.count_for(prompt),
             "is_owner": is_owner,
         }

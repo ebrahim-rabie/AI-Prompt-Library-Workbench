@@ -8,6 +8,7 @@ from ...middleware.auth import AuthMiddleware
 from ...models.enums import ActionType
 from ...services.errors import ValidationError
 from ...services.moderation_service import NOTE_MAX, ModerationService
+from .. import MAX_PROMPT_ID
 
 moderation_bp = Blueprint("moderation", __name__, url_prefix="/admin/reports")
 
@@ -41,7 +42,7 @@ def list_queue():
     return _render()
 
 
-@moderation_bp.route("/<int:report_id>/resolve", methods=["POST"])
+@moderation_bp.route(f"/<int(min=1, max={MAX_PROMPT_ID}):report_id>/resolve", methods=["POST"])
 @AuthMiddleware.require_admin
 def resolve(report_id):
     values = {"action": request.form.get("action", ""), "note": request.form.get("note", "")}

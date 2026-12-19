@@ -9,6 +9,7 @@ from ...models.enums import TagCategory
 from ...models.validators import TAG_NAME_MAX
 from ...services.errors import ValidationError
 from ...services.tag_service import TagService
+from .. import MAX_PROMPT_ID
 
 tag_bp = Blueprint("tags", __name__, url_prefix="/admin/tags")
 
@@ -48,7 +49,7 @@ def add_tag():
     return redirect(url_for("tags.list_tags"))
 
 
-@tag_bp.route("/<int:tag_id>/rename", methods=["POST"])
+@tag_bp.route(f"/<int(min=1, max={MAX_PROMPT_ID}):tag_id>/rename", methods=["POST"])
 @AuthMiddleware.require_admin
 def rename_tag(tag_id):
     new_name = request.form.get("name", "")
@@ -63,7 +64,7 @@ def rename_tag(tag_id):
     return redirect(url_for("tags.list_tags"))
 
 
-@tag_bp.route("/<int:tag_id>/delete", methods=["GET", "POST"])
+@tag_bp.route(f"/<int(min=1, max={MAX_PROMPT_ID}):tag_id>/delete", methods=["GET", "POST"])
 @AuthMiddleware.require_admin
 def delete_tag(tag_id):
     tag = TagService.get(tag_id)

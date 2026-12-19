@@ -1,10 +1,14 @@
 """Pagination shared by prompt queries."""
 
+# Far beyond any real page count, small enough that page * per_page fits a database integer.
+# Without it, ?page=99999999999999999999 reached the database and returned 500 (NFR-04).
+MAX_PAGE = 100_000
+
 
 def paginate_query(query, page=1, per_page=12, *, default_per_page=12):
     """Paginate a query and clamp out-of-range page numbers to the final page."""
     try:
-        clean_page = max(1, int(page))
+        clean_page = min(max(1, int(page)), MAX_PAGE)
     except (TypeError, ValueError):
         clean_page = 1
 

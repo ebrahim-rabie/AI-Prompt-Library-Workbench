@@ -4,6 +4,7 @@ Importing this package registers all 10 tables plus the 2 link tables.
 """
 from .collection import FAVORITES_NAME, Collection, collection_prompts
 from .feedback import Rating, Review
+from .follow import Follow
 from .moderation import ModerationAction, Report
 from .prompt import Prompt, PromptVariable, PromptVersion
 from .tag import Tag, prompt_tags
@@ -12,6 +13,7 @@ from .workbench_preset import WorkbenchPreset
 
 __all__ = [
     "User",
+    "Follow",
     "Prompt",
     "PromptVersion",
     "PromptVariable",

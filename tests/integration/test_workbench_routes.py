@@ -6,7 +6,7 @@ import pytest
 from app import create_app
 from app.extensions import db as _db
 from app.models import Prompt, PromptVariable, PromptVersion
-from app.models.enums import PromptStatus
+from app.models.enums import AccountStatus, PromptStatus
 
 
 def _make_prompt(db, owner, *, status=PromptStatus.PUBLISHED, with_version=True):
@@ -83,6 +83,21 @@ def test_unavailable_prompt_statuses_are_not_previewable(client, db, make_user, 
 
     assert response.status_code == 404
     assert response.get_json() == {"error": "Prompt not available."}
+
+
+def test_published_prompt_of_a_suspended_owner_is_not_in_the_workbench(client, db, make_user):
+    """FR-19 hides a suspended user's prompts; the Workbench must not show them either."""
+    owner = make_user("suspendedauthor")
+    prompt = _make_prompt(db, owner)
+    owner.status = AccountStatus.SUSPENDED
+    db.session.commit()
+
+    page = client.get(f"/prompts/{prompt.id}/workbench")
+    preview = client.post(f"/prompts/{prompt.id}/workbench/preview", json={"name": "Ada"})
+    export = client.post(f"/prompts/{prompt.id}/workbench/export/txt", json={"name": "Ada"})
+
+    assert page.status_code == preview.status_code == export.status_code == 404
+    assert "Hello" not in page.get_data(as_text=True)
 
 
 def test_missing_version_and_missing_prompt_are_unavailable(client, db, make_user):

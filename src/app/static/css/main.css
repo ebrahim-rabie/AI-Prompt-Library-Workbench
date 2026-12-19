@@ -387,6 +387,27 @@ textarea { resize: vertical; }
   border-radius: var(--radius-control);
   font: 0.95rem/1.6 var(--font-mono);
 }
+/* FR-21 shares the history picker and stacks comparisons on narrow screens. */
+.version-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.version-picker .field { flex: 1 1 180px; max-width: 280px; margin: 0; }
+.version-picker .btn { min-height: 45px; }
+.version-diff { overflow-wrap: anywhere; }
+.version-diff .split + h2 { margin-top: 24px; }
+.version-diff > .panel + .panel { margin-top: 12px; }
+.version-diff del { background: var(--danger-bg); color: var(--danger); }
+.version-diff ins { background: var(--success-bg); color: var(--success); }
+.version-diff mark { background: var(--accent-tint); color: var(--ink); }
+@media (max-width: 520px) {
+  .version-picker .field { flex-basis: 120px; max-width: none; }
+  .version-picker .btn { width: 100%; }
+}
+
 .prompt-details__workspace {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);

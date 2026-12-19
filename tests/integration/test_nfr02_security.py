@@ -52,6 +52,7 @@ ACCESS = {
     "/prompts/<prompt_id>/restore": OWNER,
     "/prompts/<prompt_id>/versions/new": OWNER,
     "/prompts/<prompt_id>/versions": OWNER,
+    "/prompts/<prompt_id>/versions/compare": OWNER,
     "/prompts/<prompt_id>/versions/<version_number>": OWNER,
     "/prompts/<prompt_id>/versions/<version_number>/rollback": OWNER,
     "/prompts/<prompt_id>/fork": NOT_OWNER,

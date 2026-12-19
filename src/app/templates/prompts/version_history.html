@@ -8,6 +8,13 @@
 <p><a href="{{ url_for('search.view_details', prompt_id=prompt.id) }}">Back to prompt</a></p>
 
 {% if selected %}
+  {% if versions|length > 1 %}
+    {% set from_number = versions[1].version_number if selected == latest else selected.version_number %}
+    {% set to_number = latest.version_number %}
+    {% include "prompts/_version_picker.html" %}
+  {% else %}
+    <p class="field__hint">Save another version to compare changes.</p>
+  {% endif %}
   <div class="split">
     <nav class="panel" aria-labelledby="saved-versions">
       <h2 id="saved-versions">Saved versions</h2>

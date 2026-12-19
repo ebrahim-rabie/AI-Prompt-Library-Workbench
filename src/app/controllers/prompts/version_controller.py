@@ -1,4 +1,4 @@
-"""VersionController - published edits, version history and rollback (FR-08, UC-10)."""
+"""VersionController - published edits, history, rollback and comparison (FR-08, FR-21)."""
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
@@ -55,6 +55,28 @@ def history(prompt_id, version_number):
             abort(404)
     return render_template("prompts/version_history.html", prompt=prompt, versions=versions,
                            latest=latest, selected=selected)
+
+
+@version_bp.get(f"{PROMPT_URL}/versions/compare")
+@AuthMiddleware.require_login
+def compare(prompt_id):
+    prompt = _owned_published_prompt(prompt_id)
+    from_number = request.args.get("from", type=int)
+    to_number = request.args.get("to", type=int)
+    versions = VersionService.get_history(prompt)
+    try:
+        comparison = VersionService.compare_versions(prompt, from_number, to_number)
+    except ValidationError as exc:
+        return render_template(
+            "prompts/version_compare.html", prompt=prompt, versions=versions,
+            from_number=from_number, to_number=to_number, error=exc.errors["versions"],
+        ), 400
+    if comparison is None:
+        abort(404)
+    return render_template(
+        "prompts/version_compare.html", prompt=prompt, versions=versions,
+        from_number=from_number, to_number=to_number, **comparison,
+    )
 
 
 @version_bp.post(f"{VERSION_URL}/rollback")

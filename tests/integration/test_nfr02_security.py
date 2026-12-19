@@ -15,7 +15,7 @@ import re
 import pytest
 from markupsafe import escape
 
-from app.models import Collection, Prompt, PromptVariable, PromptVersion, Report, Review, Tag, User
+from app.models import Collection, Prompt, PromptVariable, PromptVersion, Report, Review, Tag, User, WorkbenchPreset
 from app.models.enums import PromptStatus, ReportReason, Role, TagCategory
 from tests.conftest import sign_in
 
@@ -25,6 +25,7 @@ PUBLIC, MEMBER, OWNER, NOT_OWNER, ADMIN = "public", "member", "owner", "not_owne
 ACCESS = {
     "/": PUBLIC,
     "/search": PUBLIC,
+    "/discover": PUBLIC,
     "/faq": PUBLIC,
     "/login": PUBLIC,
     "/register": PUBLIC,
@@ -34,6 +35,8 @@ ACCESS = {
     "/prompts/<prompt_id>/workbench": PUBLIC,
     "/prompts/<prompt_id>/workbench/preview": PUBLIC,
     "/prompts/<prompt_id>/workbench/export/<export_format>": PUBLIC,
+    "/prompts/<prompt_id>/workbench/presets": MEMBER,
+    "/prompts/<prompt_id>/workbench/presets/<preset_id>": OWNER,
     "/my-prompts": MEMBER,
     "/profile": MEMBER,
     "/profile/password": MEMBER,
@@ -104,12 +107,14 @@ def world(db, make_user):
     db.session.commit()
     review = Review(user_id=alice.id, prompt_id=published.id, comment="Helpful prompt.")
     report = Report(reporter_id=bob.id, target_prompt_id=published.id, reason=ReportReason.SPAM)
-    db.session.add_all([review, report])
+    preset = WorkbenchPreset(user_id=alice.id, prompt_id=draft.id, name="Saved", values_json='{"topic":"x"}')
+    db.session.add_all([review, report, preset])
     db.session.commit()
     return {"alice": alice, "bob": bob, "draft": draft, "published": published,
             "ids": {"prompt_id": draft.id, "tag_id": tag.id, "report_id": report.id,
                     "review_id": review.id, "collection_id": collection.id,
                     "version_number": published.versions[0].version_number,
+                    "preset_id": preset.id,
                     "export_format": "txt", "filename": "css/main.css"}}
 
 

@@ -2,14 +2,35 @@
 <section class="workbench panel" data-workbench
          aria-labelledby="workbench-heading"
          data-preview-url="{{ url_for('workbench.generate_preview', prompt_id=prompt.id) }}"
-         data-export-url="{{ url_for('workbench.export_result', prompt_id=prompt.id, export_format='txt')[:-3] }}">
+         data-export-url="{{ url_for('workbench.export_result', prompt_id=prompt.id, export_format='txt')[:-3] }}"{% if current_user %}
+         data-presets-url="{{ url_for('workbench_presets.list_presets', prompt_id=prompt.id) }}"{% endif %}>
   <div class="workbench__header">
     <div>
       <p class="eyebrow">Try it yourself · Version {{ version.version_number }}</p>
       <h2 id="workbench-heading">Workbench</h2>
-      <p class="field__hint">Fill in the variables to preview the prompt. Nothing is sent to an AI model or saved.</p>
+      <p class="field__hint">Fill in the variables to preview the prompt. Nothing is sent to an AI model.</p>
     </div>
   </div>
+
+  {% if current_user %}
+    <div class="workbench__presets" data-presets-panel>
+      <div class="workbench__presets-row">
+        <label class="workbench__presets-select" for="workbench-preset-select">Saved presets
+          <select id="workbench-preset-select" data-preset-select aria-label="Choose a saved preset">
+            <option value="">Select a saved preset…</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn--secondary" data-preset-load disabled>Load</button>
+        <button type="button" class="btn btn--ghost" data-preset-delete disabled>Delete</button>
+      </div>
+      <div class="workbench__presets-row">
+        <label class="visually-hidden" for="workbench-preset-name">Preset name</label>
+        <input id="workbench-preset-name" type="text" maxlength="60" placeholder="Preset name (e.g., Technical blog)" data-preset-name>
+        <button type="button" class="btn btn--secondary" data-preset-save>Save preset</button>
+      </div>
+      <p class="field__hint" data-preset-status role="status" aria-live="polite"></p>
+    </div>
+  {% endif %}
 
   <form class="workbench__form" data-workbench-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

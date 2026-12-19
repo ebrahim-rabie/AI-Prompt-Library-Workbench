@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Discover prompts{% endblock %}
+
+{% block content %}
+<section class="search-page" aria-labelledby="discover-heading">
+  <header class="search-page__header">
+    <p class="eyebrow">Discover</p>
+    <h1 id="discover-heading">{{ label }}</h1>
+    {% if mode == 'recommended' %}
+      {% if is_personalized %}
+        <p class="lead">Ranked for you based on the tags and models from your saved collections, forks, and high ratings.</p>
+      {% elif current_user %}
+        <p class="lead">Save prompts to collections, fork templates, or rate prompts to personalize this feed — showing trending prompts for now.</p>
+      {% else %}
+        <p class="lead"><a href="{{ url_for('auth.login') }}">Sign in</a> for personalized recommendations — showing trending prompts for now.</p>
+      {% endif %}
+    {% else %}
+      <p class="lead">Recently popular published prompts ranked by forks, ratings, and recency.</p>
+    {% endif %}
+  </header>
+
+  <nav class="my-prompts__tabs" aria-label="Discovery views">
+    {% for key, tab_label in modes %}
+      <a class="btn btn--secondary" href="{{ url_for('discovery.discover', tab=key) }}"
+         {% if key == mode %}aria-current="page"{% endif %}>{{ tab_label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if prompts %}
+    <div class="prompt-grid">
+      {% for prompt in prompts %}
+        <article class="prompt-card">
+          <div class="prompt-card__body">
+            <h2 class="prompt-card__title">
+              <a href="{{ url_for('search.view_details', prompt_id=prompt.id) }}">{{ prompt.title }}</a>
+            </h2>
+            {% if prompt.description %}
+              <p class="prompt-card__description">{{ prompt.description }}</p>
+            {% endif %}
+            <p class="prompt-card__author">
+              By {{ prompt.owner.display_name }}{% if prompt.target_model %} · {{ prompt.target_model }}{% endif %}
+            </p>
+            {% if prompt.tags %}
+              <ul class="prompt-card__tags" aria-label="Tags">
+                {% for tag in prompt.tags %}
+                  <li>{{ tag.name }}</li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+          <dl class="prompt-card__stats" aria-label="Prompt statistics">
+            <div><dt>Rating</dt><dd>{{ "%.1f"|format(prompt.average_rating or 0) }}</dd></div>
+            <div><dt>Ratings</dt><dd>{{ rating_counts.get(prompt.id, 0) }}</dd></div>
+            <div><dt>Forks</dt><dd>{{ prompt.fork_count }}</dd></div>
+          </dl>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <section class="search-empty" aria-labelledby="discover-empty-heading">
+      <h2 id="discover-empty-heading">No prompts to show yet</h2>
+      <p>Try <a href="{{ url_for('search.search') }}">searching the full prompt library</a>.</p>
+    </section>
+  {% endif %}
+</section>
+{% endblock %}
